@@ -912,7 +912,8 @@ canvas.chart-canvas{display:block;width:100%!important;}
   <div class="sec" id="sec-devis">
     <div style="display:flex;gap:6px;margin-bottom:11px;">
       <input class="srch" style="flex:1" placeholder="🔍 Devis..." id="srch-dv" oninput="renderDevis()">
-      <button class="btn btn-gold btn-sm" onclick="openModal('modal-devis')">+ Nouveau</button>
+      <button class="btn btn-gold btn-sm" onclick="ouvrirNouveauDevis('proforma')">+ Facture proforma</button>
+      <button class="btn btn-ghost btn-sm" onclick="ouvrirNouveauDevis('devis')">+ Devis</button>
     </div>
     <div class="card"><div class="twrap">
       <table><thead><tr><th>#</th><th>Client</th><th>Total</th><th>Validité</th><th>Statut</th><th>Date</th><th>Actions</th></tr></thead>
@@ -2309,14 +2310,27 @@ canvas.chart-canvas{display:block;width:100%!important;}
 <!-- DEVIS -->
 <div class="overlay" id="modal-devis">
   <div class="modal">
-    <div class="mtitle"><span>📋 Nouveau Devis</span><span class="mclose" onclick="closeModal('modal-devis')">✕</span></div>
-    <div class="fg"><label>Client</label><select id="md-cl"><option value="">Anonyme</option></select></div>
-    <div class="fg"><label>Validité (jours)</label><input type="number" id="md-val" placeholder="30"></div>
-    <div class="fg"><label>Articles (nom;qté;prix)</label><textarea id="md-arts" style="min-height:65px" placeholder="Écouteur BT;2;15000&#10;Câble USB-C;1;3500"></textarea></div>
-    <div class="fg"><label>Notes</label><textarea id="md-notes"></textarea></div>
+    <div class="mtitle"><span id="md-titre">📄 Nouvelle facture proforma</span><span class="mclose" onclick="closeModal('modal-devis')">✕</span></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 110px;gap:8px;">
+      <div class="fg"><label>Document</label><select id="md-type" onchange="dvMajTitre()"><option value="proforma">Facture proforma</option><option value="devis">Devis</option></select></div>
+      <div class="fg"><label>Client</label><select id="md-cl" onchange="dvClientChoisi()"><option value="">— Saisir le nom —</option></select></div>
+      <div class="fg"><label>Validité (jours)</label><input type="number" id="md-val" value="15" min="1"></div>
+    </div>
+    <div class="fg" id="md-nom-wrap"><label>Nom du client *</label><input id="md-nom" placeholder="Ex : Ousmane Fall"></div>
+    <div class="fg" style="position:relative"><label>Ajouter un produit</label>
+      <input id="md-srch" placeholder="🔍 Tapez le nom ou scannez le code-barres…" autocomplete="off" oninput="dvChercher()" onkeydown="if(event.key==='Enter'){event.preventDefault();dvEntree();}">
+      <div id="md-res" style="position:absolute;left:0;right:0;top:100%;z-index:50;background:var(--surf2);border:1px solid var(--border2);border-radius:8px;max-height:220px;overflow:auto;display:none;"></div>
+    </div>
+    <div class="twrap" style="max-height:230px;overflow:auto"><table><thead><tr><th>Désignation</th><th style="width:70px">Qté</th><th style="width:100px">Prix unit.</th><th style="width:95px;text-align:right">Montant</th><th style="width:30px"></th></tr></thead><tbody id="md-lignes"></tbody></table></div>
+    <button class="btn btn-ghost btn-xs" style="margin-top:5px" onclick="dvLigneLibre()">+ Article hors catalogue</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap">
+      <div class="fg" style="margin:0;width:120px"><label>Remise (%)</label><input type="number" id="md-rem" value="0" min="0" max="100" oninput="dvRendre()"></div>
+      <div style="text-align:right"><div style="font-size:11px;color:var(--text2)">Sous-total <b id="md-sous">0</b></div><div style="font-size:17px;font-weight:900;color:var(--gold)">Total <span id="md-total">0 FCFA</span></div></div>
+    </div>
+    <div class="fg"><label>Notes</label><textarea id="md-notes" style="min-height:40px"></textarea></div>
     <div class="mfooter">
       <button class="btn btn-ghost" onclick="closeModal('modal-devis')">Annuler</button>
-      <button class="btn btn-gold" onclick="saveDevis()">💾 Enregistrer</button>
+      <button class="btn btn-gold" onclick="saveDevis()">💾 Enregistrer et voir</button>
     </div>
   </div>
 </div>
@@ -5622,18 +5636,81 @@ async function proformaPartager(){
 function proformaImprimer(){if(_pfCourant)printFact(_pfCourant);}
 function proformaVersCaisse(){if(!_pfCourant)return;const id=_pfCourant.id;closeModal('modal-proforma');convDevis(id);}
 // ══ DEVIS ══
+let dvLignes=[];
+function ouvrirNouveauDevis(type){
+  dvLignes=[];
+  document.getElementById('md-type').value=type||'proforma';
+  document.getElementById('md-val').value=Number(DB.settings.proformaValidite)||15;
+  ['md-nom','md-srch','md-notes'].forEach(id=>{document.getElementById(id).value='';});
+  document.getElementById('md-rem').value='0';
+  const sel=document.getElementById('md-cl');
+  sel.innerHTML='<option value="">— Saisir le nom —</option>'+(DB.clients||[]).slice().sort((a,b)=>String(a.nom).localeCompare(String(b.nom))).map(c=>`<option value="${c.id}">${escapeHtml(c.nom)}${c.tel?' · '+escapeHtml(c.tel):''}</option>`).join('');
+  dvClientChoisi();dvMajTitre();dvRendre();openModal('modal-devis');
+  setTimeout(()=>document.getElementById('md-nom')?.focus(),150);
+}
+function dvMajTitre(){const t=document.getElementById('md-type').value;document.getElementById('md-titre').textContent=t==='devis'?'📋 Nouveau devis':'📄 Nouvelle facture proforma';}
+function dvClientChoisi(){document.getElementById('md-nom-wrap').style.display=document.getElementById('md-cl').value?'none':'';}
+function _dvTrouves(q){
+  const sa=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  q=sa(q).trim();if(!q)return [];
+  const exact=(DB.produits||[]).filter(p=>p.code&&String(p.code).toLowerCase()===q);if(exact.length)return exact;
+  const mots=q.split(/\s+/);
+  return (DB.produits||[]).filter(p=>{const t=sa(p.nom+' '+(p.code||'')+' '+(p.cat||''));return mots.every(m=>t.includes(m));}).slice(0,30);
+}
+function dvChercher(){
+  const box=document.getElementById('md-res');const l=_dvTrouves(document.getElementById('md-srch').value);
+  if(!l.length){box.style.display='none';box.innerHTML='';return;}
+  box.innerHTML=l.map(p=>`<div onclick="dvAjouter('${p.id}')" style="padding:7px 10px;cursor:pointer;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:8px;font-size:12px"><span>${escapeHtml(p.nom)}</span><b style="color:var(--gold);white-space:nowrap">${fmt(p.prix)}</b></div>`).join('');
+  box.style.display='block';
+}
+function dvEntree(){const l=_dvTrouves(document.getElementById('md-srch').value);if(l.length)dvAjouter(l[0].id);}
+function dvAjouter(pid){
+  const p=(DB.produits||[]).find(x=>x.id===pid);if(!p)return;
+  const ex=dvLignes.find(l=>l.id===pid);if(ex)ex.qty++;else dvLignes.push({id:p.id,nom:p.nom,prix:Number(p.prix)||0,qty:1,unite:p.unite||''});
+  const sr=document.getElementById('md-srch');sr.value='';document.getElementById('md-res').style.display='none';
+  try{soundOk&&soundOk();}catch(e){}
+  dvRendre();sr.focus();
+}
+function dvLigneLibre(){
+  const nom=(prompt('Désignation de l\'article :','')||'').trim();if(!nom)return;
+  const prix=parseFloat(String(prompt('Prix unitaire (FCFA) :','')||'').replace(/\s/g,''))||0;
+  dvLignes.push({id:'',nom,prix,qty:1,unite:''});dvRendre();
+}
+function dvMaj(i,champ,v){const l=dvLignes[i];if(!l)return;if(champ==='qty')l.qty=Math.max(1,parseInt(v)||1);else l.prix=Math.max(0,parseFloat(v)||0);dvRendre(true);}
+function dvSuppr(i){dvLignes.splice(i,1);dvRendre();}
+function dvRendre(seulementTotaux){
+  const sous=dvLignes.reduce((t,l)=>t+l.prix*l.qty,0);const r=parseFloat(document.getElementById('md-rem').value)||0;
+  document.getElementById('md-sous').textContent=fmt(sous);document.getElementById('md-total').textContent=fmt(Math.round(sous*(1-r/100)));
+  if(seulementTotaux){dvLignes.forEach((l,i)=>{const c=document.getElementById('md-mt-'+i);if(c)c.textContent=fmt(l.prix*l.qty);});return;}
+  document.getElementById('md-lignes').innerHTML=dvLignes.length?dvLignes.map((l,i)=>`<tr><td style="font-size:12px">${escapeHtml(l.nom)}</td>
+    <td><input type="number" min="1" value="${l.qty}" style="background:var(--surf3);border:1px solid var(--border2);border-radius:5px;padding:4px 6px;color:var(--text);font-family:var(--mono);width:58px" oninput="dvMaj(${i},'qty',this.value)"></td>
+    <td><input type="number" min="0" value="${l.prix}" style="background:var(--surf3);border:1px solid var(--border2);border-radius:5px;padding:4px 6px;color:var(--text);font-family:var(--mono);width:88px" oninput="dvMaj(${i},'prix',this.value)"></td>
+    <td id="md-mt-${i}" class="mono" style="text-align:right;font-weight:700">${fmt(l.prix*l.qty)}</td>
+    <td><button class="btn btn-red btn-xs" onclick="dvSuppr(${i})">✕</button></td></tr>`).join('')
+    :`<tr><td colspan="5" style="text-align:center;color:var(--text2);font-size:12px;padding:14px">Cherchez un produit ci-dessus pour l'ajouter</td></tr>`;
+}
 function saveDevis(){
-  const cid=document.getElementById('md-cl').value;const c=DB.clients.find(x=>x.id===cid);
-  const arts=document.getElementById('md-arts').value.trim().split('\n').filter(Boolean).map(l=>{const p=l.split(';');return{nom:p[0]?.trim(),qty:parseInt(p[1])||1,prix:parseInt(p[2])||0};});
-  const total=arts.reduce((s,a)=>s+a.qty*a.prix,0);
-  const d={id:'DV'+Date.now().toString(36).toUpperCase().slice(-6),client:c?.nom||'Anonyme',clientId:cid||null,articles:arts,total,validite:parseInt(document.getElementById('md-val').value)||30,notes:document.getElementById('md-notes').value,statut:'en_attente',date:maintenant().toISOString()};
-  DB.devis.push(d);save();closeModal('modal-devis');renderDevis();toast('Devis créé ✅','ok');
+  if(!dvLignes.length){soundErr();toast('Ajoutez au moins un article','err');return;}
+  const cid=document.getElementById('md-cl').value;const c=(DB.clients||[]).find(x=>x.id===cid);
+  const nom=c?c.nom:document.getElementById('md-nom').value.trim();
+  if(!nom){soundErr();toast('Indiquez le nom du client','err');document.getElementById('md-nom').focus();return;}
+  const type=document.getElementById('md-type').value==='devis'?'devis':'proforma';
+  const rem=Math.min(100,Math.max(0,parseFloat(document.getElementById('md-rem').value)||0));
+  const items=dvLignes.map(l=>({id:l.id,nom:String(l.nom),prix:Number(l.prix),qty:Number(l.qty),unite:l.unite||''}));
+  const sous=items.reduce((t,i)=>t+i.prix*i.qty,0);
+  const d={id:(type==='proforma'?'PF':'DV')+Date.now().toString(36).toUpperCase().slice(-6),type,boutique:session.boutique,vendeur:session.user?.nom||'',userId:session.user?.id||'',
+    client:nom,clientId:cid||null,items,articles:items.map(i=>({nom:i.nom,qty:i.qty,prix:i.prix})),remise:rem,total:Math.round(sous*(1-rem/100)),
+    validite:parseInt(document.getElementById('md-val').value)||15,notes:document.getElementById('md-notes').value,statut:'en_attente',date:maintenant().toISOString()};
+  DB.devis=DB.devis||[];DB.devis.push(d);save();closeModal('modal-devis');renderDevis();
+  try{logAction((type==='proforma'?'Proforma':'Devis'),d.id+' — '+nom+' — '+fmt(d.total));}catch(e){}
+  toast((type==='proforma'?'📄 Facture proforma ':'📋 Devis ')+d.id+' créé ✅','ok');
+  setTimeout(()=>ouvrirProforma(d.id),250);
 }
 function renderDevis(){
   const q=(document.getElementById('srch-dv')?.value||'').toLowerCase();const list=[...DB.devis].reverse().filter(d=>!q||d.client.toLowerCase().includes(q));
   document.getElementById('tb-dv').innerHTML=list.length?list.map(d=>`<tr><td class="mono" style="color:var(--gold);font-size:11px;">${d.id}<div style="font-size:9px;color:var(--text2);font-family:inherit">${d.type==='proforma'?'Proforma':'Devis'}</div></td><td>${escapeHtml(d.client)}</td><td class="mono" style="color:var(--gold)">${fmt(d.total)}</td><td>${d.validite}j</td><td><span class="badge ${{en_attente:'by',accepte:'bg',refuse:'br',converti:'bb'}[d.statut]||'bgr'}">${d.statut}</span></td><td style="font-size:10px;">${new Date(d.date).toLocaleDateString('fr-FR')}</td><td style="display:flex;gap:3px;"><button class="btn btn-blue btn-xs" title="Voir / PDF / Imprimer" onclick="ouvrirProforma('${d.id}')">📄</button><button class="btn btn-green btn-xs" onclick="convDevis('${d.id}')">→ Fact.</button><button class="btn btn-red btn-xs" onclick="delDevis('${d.id}')">🗑</button></td></tr>`).join(''):`<tr><td colspan="7" class="empty"><div class="ei">📋</div>Aucun devis</td></tr>`;
 }
-function convDevis(id){const d=DB.devis.find(x=>x.id===id);d.articles.forEach(a=>{const p=DB.produits.find(x=>x.nom===a.nom);if(p)cart.push({id:p.id,nom:p.nom,prix:a.prix||p.prix,achat:p.achat,unite:p.unite,qty:a.qty,ms:session.boutique==='B1'?p.s1:p.s2});else cart.push({id:'EXT_'+a.nom,nom:a.nom,prix:a.prix,achat:0,unite:'pièce',qty:a.qty,ms:999});});d.statut='converti';save();nav('caisse');renderCart();toast('Devis → Panier ✅','ok');}
+function convDevis(id){const d=DB.devis.find(x=>x.id===id);if(!d)return;(d.items&&d.items.length?d.items:(d.articles||[])).forEach(a=>{const p=(a.id&&DB.produits.find(x=>x.id===a.id))||DB.produits.find(x=>x.nom===a.nom);if(p)cart.push({id:p.id,nom:p.nom,prix:a.prix||p.prix,achat:p.achat,unite:p.unite,qty:a.qty,ms:session.boutique==='B1'?p.s1:p.s2});else cart.push({id:'EXT_'+a.nom,nom:a.nom,prix:a.prix,achat:0,unite:'pièce',qty:a.qty,ms:999});});d.statut='converti';save();nav('caisse');renderCart();if(Number(d.remise)>0){const r=document.getElementById('p-rem');if(r){r.value=d.remise;calcCart();}}if(d.clientId){try{selectPOSClient(d.clientId,d.client);}catch(e){}}toast((d.type==='proforma'?'Proforma':'Devis')+' → Panier ✅ — il reste à encaisser','ok');}
 function delDevis(id){const d=DB.devis.find(x=>x.id===id);safeDelete(`Devis : ${d?.id||id}`,()=>{DB.devis=DB.devis.filter(x=>x.id!==id);logAction&&logAction('Suppression devis',d?.id||id);save();renderDevis();});}
 
 // ══ RETOURS ══
