@@ -807,6 +807,7 @@ canvas.chart-canvas{display:block;width:100%!important;}
       <div class="pos-left">
         <div style="display:flex;gap:6px;align-items:stretch;">
           <input class="srch" style="flex:1;min-width:0" placeholder="🔍 Produit, référence, code-barres..." id="pos-srch" oninput="renderGridDiffere()" onkeydown="posSrchEntree(event)" title="Astuce : tapez 5* puis touchez un produit pour en ajouter 5">
+          <button class="btn btn-blue pos-voix-btn" id="pos-scan-btn" onclick="openScanner({rafale:true})" title="Scanner les articles avec la caméra : chaque code scanné va dans le panier" aria-label="Scanner les articles">📷</button>
           <button class="btn btn-purple pos-voix-btn" id="pos-voix-btn" onclick="dicterVente()" title="Dicter la vente : « 2 câbles type C et une pochette pour Moussa, en Wave »">🎤</button>
         </div>
         <div class="pos-prods"><div id="pos-objectif"></div><div id="pos-info"></div><div class="pgrid" id="pos-grid"></div></div>
@@ -5656,9 +5657,9 @@ function dvClientChoisi(){document.getElementById('md-nom-wrap').style.display=d
 function _dvTrouves(q){
   const sa=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   q=sa(q).trim();if(!q)return [];
-  const exact=(DB.produits||[]).filter(p=>p.code&&String(p.code).toLowerCase()===q);if(exact.length)return exact;
+  const exact=(DB.produits||[]).filter(p=>[p.codeBarre,p.code,...(p.codesAlt||[])].some(c=>c&&sa(c)===q));if(exact.length)return exact;
   const mots=q.split(/\s+/);
-  return (DB.produits||[]).filter(p=>{const t=sa(p.nom+' '+(p.code||'')+' '+(p.cat||''));return mots.every(m=>t.includes(m));}).slice(0,30);
+  return (DB.produits||[]).filter(p=>{const t=sa(p.nom+' '+(p.codeBarre||'')+' '+(p.ref||'')+' '+(p.cat||''));return mots.every(m=>t.includes(m));}).slice(0,30);
 }
 function dvChercher(){
   const box=document.getElementById('md-res');const l=_dvTrouves(document.getElementById('md-srch').value);

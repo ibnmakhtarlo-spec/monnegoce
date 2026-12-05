@@ -1,4 +1,4 @@
-const CACHE='monnegoce-v67';
+const CACHE='monnegoce-v68';
 const ASSETS = ['./', './index.html', './commerce.html', './manifest-commerce.json', './icon-tayba-192.png', './icon-tayba-512.png', './apple-touch-icon-tayba.png'];
 
 self.addEventListener('install', e => {
