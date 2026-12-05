@@ -5435,8 +5435,9 @@ async function genererRapportFinancierPDF(){
   y+=8;
 
   // Créances en cours
-  const debiteurs=DB.clients.filter(c=>(c.credit||0)>0);
-  const totalCreances=debiteurs.reduce((s,c)=>s+c.credit,0);
+  const _crP=creancesToutes();
+  const debiteurs=_crP.liste;
+  const totalCreances=_crP.total;
   doc.setFillColor(...dark);doc.rect(10,y,190,8,'F');doc.setFontSize(8);doc.setFont('helvetica','bold');doc.setTextColor(...gold);
   doc.text('CRÉANCES EN COURS ('+debiteurs.length+' client(s))',14,y+5.5);y+=8;
   doc.setFillColor(...lg);doc.rect(10,y,190,9,'F');
@@ -7445,14 +7446,15 @@ function renderTresorerie(){
   const depMois=DB.depenses.filter(d=>d.date.startsWith(moisStr)).reduce((s,d)=>s+d.montant,0);
   const totalFonds=DB.caisses.reduce((s,c)=>s+(c.fond||0),0);
   const totalEspecesEncaisse=DB.factures.filter(f=>f.mode==='especes').reduce((s,f)=>s+f.total,0);
-  const totalCreances=DB.clients.reduce((s,c)=>s+(c.credit||0),0);
+  _majApresCreances();const _crT=creancesToutes();
+  const totalCreances=_crT.total;
   const soldeNet=totalFonds+totalEspecesEncaisse-DB.depenses.reduce((s,d)=>s+d.montant,0);
 
   const kpis=[
     {icon:'🏦',title:'Solde estimé',val:fmt(soldeNet),sub:'Fonds + espèces - dépenses',nav:'tresorerie'},
     {icon:'📈',title:'CA du jour',val:fmt(caJour),sub:'vs '+fmt(caMois)+' ce mois',nav:'ventes-jour'},
     {icon:'📉',title:'Dépenses du jour',val:fmt(depJour),sub:fmt(depMois)+' ce mois',nav:'depenses'},
-    {icon:'⏳',title:'Créances en attente',val:fmt(totalCreances),sub:DB.clients.filter(c=>(c.credit||0)>0).length+' client(s)',nav:'creances'},
+    {icon:'⏳',title:'Créances en attente',val:fmt(totalCreances),sub:_crT.nb+' client(s) · '+_texteCreancesParBoutique(_crT),nav:'creances'},
   ];
   document.getElementById('treso-kpis').innerHTML=kpis.map(k=>`
     <div class="accueil-card" onclick="nav('${k.nav}')">
@@ -8477,16 +8479,54 @@ function renderRapports(){
   },50);
 }
 
-// ══ CRÉANCES ══
+// ══ CRÉANCES — mêmes chiffres partout (les deux boutiques) ══
+// Les clients sont enregistrés par boutique. Pour que l'accueil, la trésorerie, la page Créances
+// et le rapport donnent le même total, on additionne toujours les créances des deux boutiques
+// (boutique ouverte : données en direct ; l'autre : lue dans le cloud et gardée en mémoire).
+let _creAutre={b:null,liste:[],t:0},_creChargement=null;
+function _autreBoutique(){return session.boutique==='B2'?'B1':'B2';}
+function chargerCreancesAutre(force){
+  const b=_autreBoutique();
+  if(!fbDB||!fbConnected)return Promise.resolve(false);
+  if(!force&&_creAutre.b===b&&Date.now()-_creAutre.t<60000)return Promise.resolve(false);
+  if(_creChargement)return _creChargement;
+  _creChargement=fbDB.ref('negoce/clients/'+b).once('value').then(snap=>{
+    const avant=JSON.stringify(_creAutre.liste.map(c=>[c.id,c.credit]));
+    _creAutre={b,liste:_versListe(snap.val()).filter(c=>c&&typeof c==='object'),t:Date.now()};
+    try{SS('creances_autre',_creAutre);}catch(e){}
+    return avant!==JSON.stringify(_creAutre.liste.map(c=>[c.id,c.credit]))||_creAutre.b!==b;
+  }).catch(()=>false).finally(()=>{_creChargement=null;});
+  return _creChargement;
+}
+function creancesToutes(){
+  const b=session.boutique||'B1',a=_autreBoutique();
+  if(_creAutre.b!==a){const m=LS('creances_autre');if(m&&m.b===a)_creAutre=m;}
+  const ici=(DB.clients||[]).filter(c=>(Number(c.credit)||0)>0).map(c=>({...c,_b:b}));
+  const la=(_creAutre.b===a?_creAutre.liste:[]).filter(c=>(Number(c.credit)||0)>0).map(c=>({...c,_b:a}));
+  const tot=l=>l.reduce((s,c)=>s+(Number(c.credit)||0),0);
+  const par={};par[b]={total:tot(ici),nb:ici.length};par[a]={total:tot(la),nb:la.length};
+  return {liste:[...ici,...la],total:tot(ici)+tot(la),nb:ici.length+la.length,par,ok:_creAutre.b===a};
+}
+function _texteCreancesParBoutique(cr){return ['B1','B2'].map(x=>getBName(x)+' : '+fmt(cr.par[x]?.total||0)).join(' · ');}
+// Rafraîchit l'écran ouvert quand les créances de l'autre boutique arrivent
+function _majApresCreances(){
+  chargerCreancesAutre().then(ch=>{if(!ch)return;try{
+    const sec=document.querySelector('.sec.active')?.id;
+    if(sec==='sec-creances')renderCreances();else if(sec==='sec-accueil')renderAccueil();else if(sec==='sec-tresorerie')renderTresorerie();
+  }catch(e){}});
+}
 function renderCreances(){
   if(!currentCrPeriod.from){setCrPeriod('tout');return;}
   const {from,to}=currentCrPeriod;
   // All clients with credit
-  const debiteurs=DB.clients.filter(c=>(c.credit||0)>0);
-  const total=debiteurs.reduce((s,c)=>s+(c.credit||0),0);
+  _majApresCreances();
+  const cr=creancesToutes();
+  const debiteurs=cr.liste;
+  const total=cr.total;
   const maxCr=debiteurs.length?Math.max(...debiteurs.map(c=>c.credit||0)):0;
   const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
   set('cr-total',fmt(total));set('cr-nb',debiteurs.length);set('cr-max',fmt(maxCr));
+  {const k=document.getElementById('cr-total');if(k){let sub=document.getElementById('cr-total-par');if(!sub){sub=document.createElement('div');sub.id='cr-total-par';sub.className='ksub';sub.style.cssText='font-size:10px;color:var(--text2);margin-top:3px;';k.parentNode.appendChild(sub);}sub.textContent=_texteCreancesParBoutique(cr)+(cr.ok?'':' (connexion…)');}}
   // Count soldées (clients with credit=0 who had credit factures)
   const soldees=DB.clients.filter(c=>(c.credit||0)===0&&DB.factures.some(f=>f.clientId===c.id&&f.mode==='credit')).length;
   set('cr-soldees',soldees);
@@ -8497,15 +8537,15 @@ function renderCreances(){
     const lastFact=facts.length?facts.reduce((a,b)=>a.date>b.date?a:b):null;
     const pct=total>0?Math.round((c.credit/total)*100):0;
     return`<tr>
-      <td><b>${c.nom}</b><div class="prog-bar" style="margin-top:3px;width:80px;"><div class="prog-bar-fill" style="width:${pct}%;background:var(--red);"></div></div></td>
+      <td><b>${escapeHtml(c.nom)}</b> <span class="badge" style="font-size:9px;background:${c._b==='B1'?'rgba(242,106,15,.15)':'rgba(29,79,216,.18)'};color:${c._b==='B1'?'#f59e0b':'#60a5fa'};">${escapeHtml(getBName(c._b))}</span><div class="prog-bar" style="margin-top:3px;width:80px;"><div class="prog-bar-fill" style="width:${pct}%;background:var(--red);"></div></div></td>
       <td style="font-size:11px;">${c.tel||'—'}</td>
       <td class="mono" style="color:var(--red);font-weight:700;">${fmt(c.credit)}</td>
       <td style="text-align:center;"><span class="badge br">${facts.length}</span></td>
       <td style="font-size:10px;color:var(--text2);">${lastFact?new Date(lastFact.date).toLocaleDateString('fr-FR'):'—'}</td>
-      <td style="display:flex;gap:3px;flex-wrap:wrap;">
+      <td style="display:flex;gap:3px;flex-wrap:wrap;">${c._b===session.boutique?`
         <button class="btn btn-green btn-xs" onclick="solderCredit('${c.id}')">✅ Solder</button>
         <button class="btn btn-blue btn-xs" onclick="solderPartiel('${c.id}')">💳 Partiel</button>
-        ${c.tel?`<button class="wabtn" style="padding:2px 5px;font-size:10px;" onclick="relancerClient('${c.id}')">📲</button>`:''}
+        ${c.tel?`<button class="wabtn" style="padding:2px 5px;font-size:10px;" onclick="relancerClient('${c.id}')">📲</button>`:''}`:`<span style="font-size:10px;color:var(--text2);">À encaisser à ${escapeHtml(getBName(c._b))}</span>`}
       </td>
     </tr>`;
   }).join(''):`<tr><td colspan="6" class="empty"><div class="ei">✅</div>Aucune créance</td></tr>`;
@@ -9052,8 +9092,9 @@ function renderAccueil(){
   const stockCrit=DB.produits.filter(p=>p.s1<=0&&p.s2<=0).length;
   // Stock faible = stock TOTAL bas (et pas 'une des deux boutiques basse', qui gonflait le compteur)
   const stockFaible=DB.produits.filter(p=>{const t=(p.s1||0)+(p.s2||0);return t>0&&t<=(p.alerte||1);}).length;
-  const creances=DB.clients.filter(c=>(c.credit||0)>0);
-  const totalCreances=creances.reduce((s,c)=>s+(c.credit||0),0);
+  _majApresCreances();const _crA=creancesToutes();
+  const creances=_crA.liste;
+  const totalCreances=_crA.total;
   const nbMessages=CHAT_MESSAGES[CHAT_CURRENT_ROOM]?.filter(m=>m.userId!==session.user?.id&&!m.read)?.length||0;
 
   // Mois
@@ -9078,7 +9119,7 @@ function renderAccueil(){
         : moisStr,
       color:'var(--gold)',nav:'rapports',cls:'kc-bleu'},
     {icon:'📦',title:'Ruptures Stock',val:stockCrit,sub:`${stockFaible} en alerte`,color:stockCrit>0?'var(--red)':'var(--green)',nav:'inventaire',badge:stockCrit>0?stockCrit:null,cls:'kc-mauve'},
-    {icon:'💳',title:'Créances',val:fmt(totalCreances),sub:`${creances.length} client(s)`,color:'var(--red)',nav:'creances',cls:'kc-orange'},
+    {icon:'💳',title:'Créances',val:fmt(totalCreances),sub:`${creances.length} client(s) · ${_texteCreancesParBoutique(_crA)}`,color:'var(--red)',nav:'creances',cls:'kc-orange'},
     {icon:'💬',title:'Messages',val:nbMessages||'0',sub:'non lus',color:'var(--purple)',nav:'chat',badge:nbMessages>0?nbMessages:null,cls:'kc-beige'},
     {icon:'🐢',title:'Produits Lents',val:DB.produits.filter(p=>qteVendue(DB.factures,p)===0).length,sub:'jamais vendus',color:'var(--orange)',nav:'produits-lents',cls:'kc-gris'},
   ];
