@@ -3925,8 +3925,14 @@ async function doLogin(){
   if(!u._securise&&!_etatSecu.ferme&&navigator.onLine)setTimeout(()=>{try{proposerCompteSecurise();}catch(e){}},2500);
 }
 
+// Factures sans stock créées avant le 08/12/2026 : bénéfice ramené à 0 (prix d'achat = prix de vente)
+function factSansStockSansBenefice(){
+  let n=0;(DB.factures||[]).forEach(f=>{if(f&&f.sansStock&&!f.sansBenefice&&(f._author||f.userId)===session.user?.id){(f.items||[]).forEach(i=>{i.achat=Number(i.prix)||0;});f.sansBenefice=true;n++;}});
+  return n;
+}
 function startApp(){
   try{if(brandingTayba())save();}catch(e){}
+  try{if(factSansStockSansBenefice())save();}catch(e){}
   try{if(appliquerSuppressionsSalaires())save();}catch(e){}
   document.getElementById('login-screen').style.display='none';
   document.getElementById('app').style.display='flex';
@@ -4957,6 +4963,7 @@ async function confirmEditFact(){
     return {id:null,nom:l.nom,prix:l.prix,achat:0,qty:l.qty,unite:'pièce'};
   });
 
+  if(f.sansBenefice||_sansStock)nouveauxItems.forEach(i=>{i.achat=Number(i.prix)||0;});
   const nouveauTotal=nouveauxItems.reduce((s,i)=>s+i.qty*i.prix,0);
   const avant={client:f.client,mode:f.mode,total:f.total,items:anciensItems};
 
@@ -5652,7 +5659,7 @@ function nfValider(){
   const nfDate=nfDateVal?new Date(nfDateVal+'T'+new Date().toTimeString().slice(0,8)).toISOString():maintenant().toISOString();
   const fac={id:_fid,boutique:session.boutique,caisse:session.caisse,vendeur:session.user.nom,userId:session.user.id,_author:session.user.id,client:client?.nom||'Anonyme',clientId:cid||null,items:nfLignes.map(l=>({id:l.id,nom:String(l.nom),prix:Number(l.prix),achat:Number(l.achat||0),qty:Number(l.qty),unite:String(l.unite||'pièce')})),sousTotal:sub,remise:r,total,mode,date:nfDate};
   if(!fbConnected)fac._offline=true; // vente hors-ligne: à renvoyer dès le retour du réseau
-  if(sansStock)fac.sansStock=true;
+  if(sansStock){fac.sansStock=true;fac.sansBenefice=true;fac.items.forEach(i=>{i.achat=Number(i.prix)||0;});} // facture sans stock : aucun bénéfice compté
   fac.items.forEach(i=>{if(String(i.id||'').startsWith('LIB-'))i.id=null;});
   DB.factures.push(fac);if(client){client.achats=(client.achats||0)+1;client.total=(client.total||0)+total;
     // Points fidélité: 1 point par 1000 FCFA
