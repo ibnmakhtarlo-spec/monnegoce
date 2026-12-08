@@ -1596,7 +1596,7 @@ canvas.chart-canvas{display:block;width:100%!important;}
         <button class="btn btn-ghost btn-sm" onclick="exportJSON()">📥 Export JSON rapide</button>
         <button class="btn btn-ghost btn-sm" onclick="exportCSV()">📊 Export CSV factures</button>
       </div>
-      <div style="margin-top:9px;font-size:10px;color:var(--text2);">Dernière sauvegarde : <span id="last-save-time">—</span></div>
+      <div style="margin-top:9px;font-size:10px;color:var(--text2);">Dernière sauvegarde : <span id="last-save-time-2" class="last-save-time">—</span></div>
     </div>
   </div>
 
@@ -2872,7 +2872,7 @@ function _ecrireMaintenant(){
   _saveEnCours=false;
 
   const now=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-  const el=document.getElementById('last-save-time');if(el)el.textContent=now;
+  ['last-save-time','last-save-time-2'].forEach(i=>{const el=document.getElementById(i);if(el)el.textContent=now;});
   const ind=document.getElementById('autosave-ind');const txt=document.getElementById('autosave-txt');
   if(ind&&txt){ind.className='autosave ok';txt.textContent='Sauvegardé '+now;
     setTimeout(()=>{if(txt)txt.textContent='Auto-save';if(ind)ind.className='autosave';},3000);}
@@ -2895,15 +2895,18 @@ let _txtVus=new WeakSet();
 function _txtNeutre(v){
   return /[<>`'"\\]/.test(v)?v.replace(/</g,'‹').replace(/>/g,'›').replace(/`/g,'´').replace(/'/g,'’').replace(/"/g,'”').replace(/\\/g,'/'):v;
 }
-function _assainirObjet(o){
-  if(!o||typeof o!=='object'||_txtVus.has(o))return;
+// Listes qu'on ne modifie presque jamais après coup (ventes, journaux) : contrôlées une fois.
+// Les autres (produits, clients...) sont revérifiées à chaque sauvegarde, car un nom peut être modifié.
+const _TXT_FIGEES=new Set(['factures','logs','mouvements','clotures']);
+function _assainirObjet(o,toujours){
+  if(!o||typeof o!=='object'||(!toujours&&_txtVus.has(o)))return;
   for(const c of _TXT_CHAMPS){const v=o[c];if(typeof v==='string'&&v)o[c]=_txtNeutre(v);}
   for(const sc of _TXT_SOUS){const l=o[sc];if(Array.isArray(l))for(const x of l)_assainirObjet(x);}
   _txtVus.add(o);
 }
 function assainirDB(){
   try{
-    for(const k of _TXT_LISTES){const l=DB[k];if(Array.isArray(l))for(const o of l)_assainirObjet(o);}
+    for(const k of _TXT_LISTES){const l=DB[k];if(Array.isArray(l)){const t=!_TXT_FIGEES.has(k);for(const o of l)_assainirObjet(o,t);}}
     if(DB.settings)['B1','B2'].forEach(b=>{const x=DB.settings[b];if(x)['nom','adr','tel','ninea','rc'].forEach(c=>{if(typeof x[c]==='string')x[c]=_txtNeutre(x[c]);});});
   }catch(e){console.error('assainir:',e);}
 }
@@ -4434,6 +4437,7 @@ function fermerMenu(){
 }
 
 function nav(page){
+  try{assainirDB();}catch(e){}
   assainirDB();
   if(page==='parametres')setTimeout(()=>{try{chargerReglagesAlertes();}catch(e){}try{chargerReglagesTicket();}catch(e){}try{chargerReglagesObjectifs();}catch(e){}try{chargerReglagesPrimes();}catch(e){}},0);
   // Sécurité: pages strictement admin, bloquées même via appel direct (console, etc.)
@@ -4962,6 +4966,7 @@ async function confirmEditFact(){
   // Transférer l'autorité de synchronisation à l'admin qui modifie, sinon la
   // correction ne serait jamais renvoyée vers Firebase (filtre par auteur).
   f._author=admin.id;
+  try{_assainirObjet(f,true);}catch(e){}
 
   save();
   logAction&&logAction('Modification facture',
@@ -11617,7 +11622,7 @@ function pushToFirebase(){
         updateSyncUI('error');
         toast('⚠️ Sync partielle — échec : '+erreursSync.join(', '),'err');
       } else updateSyncUI('connected');
-      const el=document.getElementById('last-save-time');if(el)el.textContent=new Date().toLocaleTimeString('fr-FR');
+      ['last-save-time','last-save-time-2'].forEach(i=>{const el=document.getElementById(i);if(el)el.textContent=new Date().toLocaleTimeString('fr-FR');});
     }catch(e){console.error('Push:',e);updateSyncUI('error');toast('❌ Erreur sync cloud','err');}
     fbSyncing=false;
   },1500);
