@@ -2080,6 +2080,10 @@ canvas.chart-canvas{display:block;width:100%!important;}
     </div>
     <div style="background:var(--surf2);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:11px;">
       <div style="font-size:11px;font-weight:700;color:var(--gold);margin-bottom:7px;">➕ Ajouter un produit</div>
+      <div style="position:relative;margin-bottom:7px;">
+        <input id="nf-prod-srch" placeholder="🔍 Tapez le nom du produit ou scannez son code-barres…" autocomplete="off" oninput="nfChercherProduit()" onkeydown="nfSrchTouche(event)" style="width:100%;box-sizing:border-box;background:var(--surf3);border:1px solid var(--gold);border-radius:6px;padding:9px 10px;color:var(--text);font-size:13px;outline:none;">
+        <div id="nf-prod-res" style="position:absolute;left:0;right:0;top:100%;z-index:60;background:var(--surf2);border:1px solid var(--border2);border-radius:8px;max-height:240px;overflow:auto;display:none;box-shadow:0 10px 30px rgba(0,0,0,.35);"></div>
+      </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <select id="nf-prod-sel" style="flex:2;background:var(--surf3);border:1px solid var(--border2);border-radius:6px;padding:6px;color:var(--text);font-family:var(--font);font-size:12px;outline:none;" onchange="nfAutoFillPrice()"><option value="">— Choisir —</option></select>
         <input type="number" id="nf-prix-unit" placeholder="Prix" style="flex:1;min-width:85px;background:var(--surf3);border:1px solid var(--border2);border-radius:6px;padding:6px;color:var(--gold);font-family:var(--mono);font-size:12px;outline:none;">
@@ -5558,7 +5562,40 @@ function openNouvelleFacture(opts){
   document.getElementById('nf-cl-srch').value='';document.getElementById('nf-cl-id').value='';
   nfRemplirProduits();
   document.getElementById('nf-prix-unit').value='';document.getElementById('nf-qty').value='1';document.getElementById('nf-remise').value='0';
+  {const sr=document.getElementById('nf-prod-srch');if(sr)sr.value='';const rb=document.getElementById('nf-prod-res');if(rb)rb.style.display='none';}
   nfRenderLignes();nfCalcTotal();openModal('modal-nf');
+  setTimeout(()=>document.getElementById('nf-prod-srch')?.focus(),200);
+}
+// Recherche de produit (nom, référence, code-barres) dans le formulaire de facture
+function _nfTrouves(q){
+  const sa=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  q=sa(q).trim();if(!q)return [];
+  const exact=(DB.produits||[]).filter(p=>[p.codeBarre,p.code,...(p.codesAlt||[])].some(c=>c&&sa(c)===q));if(exact.length)return exact;
+  const mots=q.split(/\s+/);
+  return (DB.produits||[]).filter(p=>{const t=sa(p.nom+' '+(p.codeBarre||'')+' '+(p.ref||'')+' '+(p.cat||''));return mots.every(m=>t.includes(m));}).slice(0,40);
+}
+let _nfResIdx=0;
+function nfChercherProduit(){
+  const box=document.getElementById('nf-prod-res');const l=_nfTrouves(document.getElementById('nf-prod-srch').value);_nfResIdx=0;
+  if(!l.length){box.style.display=document.getElementById('nf-prod-srch').value.trim()?'block':'none';box.innerHTML='<div style="padding:9px 11px;font-size:12px;color:var(--text2)">Aucun produit — utilisez la ligne libre ci-dessous</div>';return;}
+  const ss=nfSansStock(),champ=session.boutique==='B1'?'s1':'s2';
+  box.innerHTML=l.map((p,i)=>{const stk=Number(p[champ])||0;const bloque=!ss&&stk<=0;
+    return `<div data-i="${i}" ${bloque?'':`onclick="nfChoisirProduit('${p.id}')"`} style="padding:8px 11px;cursor:${bloque?'not-allowed':'pointer'};border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:8px;font-size:12px;${bloque?'opacity:.45;':''}${i===0?'background:var(--goldf);':''}">
+      <span>${escapeHtml(p.nom)}<span style="color:var(--text2);font-size:10px;"> · stock ${stk}${bloque?' (rupture)':''}</span></span><b style="color:var(--gold);white-space:nowrap">${fmt(p.prix)}</b></div>`;}).join('');
+  box.style.display='block';
+}
+function nfSrchTouche(e){
+  if(e.key==='Enter'){e.preventDefault();const ss=nfSansStock(),champ=session.boutique==='B1'?'s1':'s2';
+    const p=_nfTrouves(e.target.value).find(x=>ss||(Number(x[champ])||0)>0);if(p)nfChoisirProduit(p.id);}
+  else if(e.key==='Escape'){document.getElementById('nf-prod-res').style.display='none';}
+}
+function nfChoisirProduit(pid){
+  const p=(DB.produits||[]).find(x=>x.id===pid);if(!p)return;
+  const sel=document.getElementById('nf-prod-sel');if(sel)sel.value=pid;
+  document.getElementById('nf-prix-unit').value=p.prix;
+  const q=document.getElementById('nf-qty');if(!parseInt(q.value))q.value='1';
+  nfAjouterLigne();
+  const sr=document.getElementById('nf-prod-srch');sr.value='';document.getElementById('nf-prod-res').style.display='none';sr.focus();
 }
 function nfAutoFillPrice(){const opt=document.getElementById('nf-prod-sel').options[document.getElementById('nf-prod-sel').selectedIndex];if(opt?.dataset?.prix)document.getElementById('nf-prix-unit').value=opt.dataset.prix;}
 function nfAjouterLigne(){
