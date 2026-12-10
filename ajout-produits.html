@@ -643,7 +643,8 @@ function chercher(){
     return '<div class="res-item" onclick="chargerProduit(\''+p.id+'\')">'
     +'<div><div class="rn">'+esc(p.nom)+'</div>'
     +'<div class="rs">'+(p.ref?'Réf '+esc(p.ref)+' · ':'')+fmt(p.prix)
-    +(bas?' · <span style="color:var(--red);font-weight:700;">stock '+total+'</span>':'')+'</div></div>'
+    +(bas?' · <span style="color:var(--red);font-weight:700;">stock '+total+'</span>':'')
+    +(!(Number(p.achat)>0)?' · <span style="color:var(--red);font-weight:700;">⚠️ sans prix d\'achat</span>':'')+'</div></div>'
     +'<span style="font-size:16px;">✏️</span></div>';
   }).join('') : '<div class="hint" style="padding:8px;">Aucun résultat</div>';
 }
@@ -970,6 +971,10 @@ async function enregistrerProduit(){
   if(!fbConnected){toast('⛔ Connexion requise pour enregistrer','err');return;}
 
   const achat=parseFloat(document.getElementById('f-achat').value)||0;
+  if(!achat){
+    toast('⚠️ Prix d\'achat manquant','err');document.getElementById('f-achat').focus();
+    if(!confirm('⚠️ PRIX D\'ACHAT MANQUANT\n\nSans prix d\'achat, la caisse refusera de vendre ce produit.\n\nEnregistrer quand même ?'))return;
+  }
   if(achat>prix&&!confirm('🚨 Le prix de vente est inférieur au prix d\'achat.\n\nEnregistrer quand même ?'))return;
 
   try{

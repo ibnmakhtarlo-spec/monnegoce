@@ -1118,6 +1118,7 @@ canvas.chart-canvas{display:block;width:100%!important;}
       <button class="btn btn-ghost btn-sm" onclick="openScanner({rafale:false})" title="Scanner un produit : prix et stock">📷 Scanner</button>
       <button class="btn btn-ghost btn-sm" id="btn-etiquettes" onclick="ouvrirEtiquettes()" title="Imprimer des étiquettes codes-barres / QR">🖨️ Étiquettes</button>
       <button class="btn btn-gold btn-sm" id="btn-add-prod" onclick="openModalProd()">+ Ajouter</button>
+      <button class="btn btn-red btn-sm" id="btn-sans-achat" style="display:none" onclick="window._filSansAchat=!window._filSansAchat;renderProduits();" title="Produits sans prix d'achat : la caisse bloque leur vente tant qu'il manque">⚠️ Sans prix d'achat</button>
     </div>
     <div class="card"><div class="twrap">
       <table><thead><tr><th></th><th>Réf.</th><th>Produit</th><th>Catégorie</th><th>P. Vente</th><th id="th-achat" style="display:none">P. Achat</th><th>Stock B1</th><th>Stock B2</th><th>Alerte</th><th>Statut</th><th>Actions</th></tr></thead>
@@ -7660,13 +7661,17 @@ function renderProduits(){
     catSel.innerHTML='<option value="">Toutes catégories</option>'+cats.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
     catSel.value=catFil;
   }
-  const list=DB.produits.filter(p=>(!q||p.nom.toLowerCase().includes(q)||(p.ref||'').toLowerCase().includes(q))&&(!catFil||p.cat===catFil));
+  const _sansAchat=p=>!(Number(p.achat)>0);
+  const nbSansAchat=DB.produits.filter(_sansAchat).length;
+  {const b=document.getElementById('btn-sans-achat');if(b){b.style.display=nbSansAchat?'':'none';if(!nbSansAchat)window._filSansAchat=false;
+    b.textContent=window._filSansAchat?'✕ Voir tous les produits':'⚠️ Sans prix d\'achat ('+nbSansAchat+')';}}
+  const list=DB.produits.filter(p=>(!q||p.nom.toLowerCase().includes(q)||(p.ref||'').toLowerCase().includes(q))&&(!catFil||p.cat===catFil)&&(!window._filSansAchat||_sansAchat(p)));
   const canEdit=hasPerm('produits_edit')||session.user?.role==='admin';
   remplirProgressif('tb-p',list.map(p=>{
     const _t=(p.s1||0)+(p.s2||0);const st=_t<=0?'br':_t<=(p.alerte||1)?'by':'bg';const sl=_t<=0?'Rupture':_t<=(p.alerte||1)?'Faible':'En stock';
     // Signaler visuellement les prix incohérents (vente à perte / marge nulle)
     const _ach=session.user?.role==='admin'?(Number(p.achat)||0):0;const _perte=_ach>0&&p.prix<_ach;const _nulle=_ach>0&&p.prix===_ach;
-    const _badgePrix=_perte?'<span class="badge br" style="font-size:8px;margin-left:4px;" title="Prix de vente inférieur au prix d\'achat">🚨 PERTE</span>'
+    const _badgePrix=_sansAchat(p)?'<span class="badge br" style="font-size:8px;margin-left:4px;" title="Prix d\'achat manquant : la caisse bloque la vente de ce produit">⚠️ SANS PRIX D\'ACHAT</span>':_perte?'<span class="badge br" style="font-size:8px;margin-left:4px;" title="Prix de vente inférieur au prix d\'achat">🚨 PERTE</span>'
       :(_nulle?'<span class="badge by" style="font-size:8px;margin-left:4px;" title="Aucune marge">⚠️ 0%</span>':'');
     return`<tr><td>${p.photo?`<img src="${p.photo}" loading="lazy" decoding="async" style="width:30px;height:30px;border-radius:4px;object-fit:cover;">`:'<div style="width:30px;height:30px;border-radius:4px;background:var(--surf3);display:inline-flex;align-items:center;justify-content:center;font-size:13px;">📦</div>'}</td><td class="mono" style="font-size:9px;color:var(--orange)">${p.ref||'—'}</td><td><b>${escapeHtml(p.nom)}</b>${_badgePrix}${p.desc?`<br><span style="font-size:9px;color:var(--text2)">${escapeHtml(p.desc).substring(0,35)}...</span>`:''}</td><td><span class="badge bb">${escapeHtml(p.cat)}</span></td><td class="mono" style="color:${_perte?'var(--red)':'var(--green)'};font-weight:700">${fmt(p.prix)}</td>${adm?`<td class="mono" style="color:var(--text2)">${fmt(p.achat)}</td>`:''}<td style="font-weight:700;color:${p.s1<=(p.alerte||1)?'var(--red)':'inherit'}">${p.s1}</td><td style="font-weight:700;color:${p.s2<=(p.alerte||1)?'var(--red)':'inherit'}">${p.s2}</td><td>${p.alerte||1}</td><td><span class="badge ${st}">${sl}</span></td><td style="display:flex;gap:3px;">${canEdit?`<button class="btn btn-ghost btn-xs" onclick="editProd('${p.id}')">✏️</button><button class="btn btn-red btn-xs" onclick="delProd('${p.id}')">🗑</button>`:'—'}</td></tr>`;
   }),`<tr><td colspan="11" class="empty"><div class="ei">📦</div>Aucun produit</td></tr>`);
@@ -9245,6 +9250,8 @@ function renderAccueil(){
   if(stockFaible>0)alertes.push({icon:'⚠️',text:`${stockFaible} produit(s) en stock faible`,type:'gold',nav:'inventaire'});
   // Produits vendus à perte (prix de vente < prix d'achat)
   const prixPerte=DB.produits.filter(p=>(Number(p.achat)||0)>0&&Number(p.prix)<Number(p.achat)).length;
+  const sansAchat=DB.produits.filter(p=>!(Number(p.achat)>0)).length;
+  if(sansAchat>0&&(session.user?.role==='admin'||hasPerm('produits_edit')))alertes.push({icon:'⚠️',text:`${sansAchat} produit(s) sans prix d'achat — vente bloquée à la caisse`,type:'red',nav:'produits',filtre:'sansAchat'});
   if(prixPerte>0&&session.user?.role==='admin')alertes.push({icon:'🚨',text:`${prixPerte} produit(s) vendu(s) À PERTE — prix à corriger`,type:'red',nav:'produits'});
   // Factures en attente depuis trop longtemps
   const enAttente=(DB.brouillons||[]).filter(b=>b&&b.boutique===session.boutique);
@@ -9267,7 +9274,7 @@ function renderAccueil(){
   const eventsToday=AGENDA_EVENTS.filter(e=>e.date===todayStr);
   if(eventsToday.length)alertes.push({icon:'📅',text:`${eventsToday.length} événement(s) aujourd'hui`,type:'purple',nav:'agenda'});
   document.getElementById('accueil-alertes').innerHTML=alertes.length?alertes.map(a=>`
-    <div onclick="nav('${a.nav}')" style="display:flex;align-items:center;gap:7px;padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer;font-size:11px;">
+    <div onclick="${a.filtre==='sansAchat'?'window._filSansAchat=true;':''}nav('${a.nav}')" style="display:flex;align-items:center;gap:7px;padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer;font-size:11px;">
       <span style="font-size:15px;">${a.icon}</span>
       <span style="color:var(--${a.type})">${a.text}</span>
       <span style="margin-left:auto;color:var(--text3);font-size:10px;">→</span>
