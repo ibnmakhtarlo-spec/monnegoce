@@ -4963,6 +4963,15 @@ async function confirmEditFact(){
 
   if(f.sansBenefice||_sansStock)nouveauxItems.forEach(i=>{i.achat=Number(i.prix)||0;});
   const nouveauTotal=nouveauxItems.reduce((s,i)=>s+i.qty*i.prix,0);
+  if(!(f.sansBenefice||_sansStock)){
+    const _cout=nouveauxItems.reduce((s,i)=>s+(Number(i.achat)||0)*i.qty,0),_tot=nouveauTotal*(1-(Number(f.remise)||0)/100);
+    if(_cout>0&&_tot<_cout&&!confirm('🚨 VENTE À PERTE !\n\nCoût d\'achat : '+fmt(_cout)+'\nNouveau total : '+fmt(_tot)+'\nPERTE : '+fmt(_cout-_tot)+'\n\nEnregistrer quand même ?')){
+      // annuler : remettre le stock comme avant la modification
+      if(!_sansStock){nouveauxItems.forEach(i=>{const p=DB.produits.find(x=>x.id===i.id);if(p)applyStockDelta(p.id,champStock,Number(i.qty)||0);});
+        anciensItems.forEach(old=>{const p=DB.produits.find(x=>x.id===old.id)||DB.produits.find(x=>_norm(x.nom)===_norm(old.nom));if(p)applyStockDelta(p.id,champStock,-(Number(old.qty)||0));});}
+      toast('Modification annulée','err');return;
+    }
+  }
   const avant={client:f.client,mode:f.mode,total:f.total,items:anciensItems};
 
   f.items=nouveauxItems;
@@ -5647,6 +5656,19 @@ function nfValider(){
   const sub=nfLignes.reduce((s,l)=>s+l.prix*l.qty,0);const r=parseFloat(document.getElementById('nf-remise').value)||0;const total=sub*(1-r/100);
   const cid=document.getElementById('nf-cl-id').value||'';const client=DB.clients.find(c=>c.id===cid);const mode=document.getElementById('nf-pay').value;
   const sansStock=nfSansStock();
+  // ══ PROTECTION VENTE À PERTE (comme à la caisse) ══
+  if(!sansStock){
+    const _ach=l=>{const p=DB.produits.find(x=>x.id===l.id);return Number(p?.achat)||Number(l.achat)||0;};
+    const coutTotal=nfLignes.reduce((s,l)=>s+_ach(l)*l.qty,0);
+    if(coutTotal>0&&total<coutTotal){
+      soundErr();const perte=coutTotal-total;
+      const detail=nfLignes.filter(l=>(l.prix*(1-r/100))<_ach(l)).map(l=>'• '+l.nom+' : '+fmt(l.prix*(1-r/100))+' au lieu de '+fmt(_ach(l))+' minimum').join('\n');
+      if(session.user?.role!=='admin'){
+        if(!confirm('🚨 PRIX TROP BAS !\n\nAvec ces prix ou cette remise, la boutique perd de l\'argent sur cette facture.\nL\'administrateur sera prévenu.\n\nValider quand même ?')){toast('Facture annulée — corrigez le prix ou la remise','err');return;}
+      }else if(!confirm('🚨 VENTE À PERTE !\n\nCoût d\'achat : '+fmt(coutTotal)+'\nFacturé : '+fmt(total)+(r>0?' (remise '+r+'%)':'')+'\nPERTE : '+fmt(perte)+'\n\n'+(detail?detail+'\n\n':'')+'Valider quand même ?')){toast('Facture annulée — corrigez le prix ou la remise','err');return;}
+      try{logAction('Alerte prix','Facture manuelle à perte validée: '+fmt(perte)+' de perte');}catch(e){}
+    }
+  }
   if(!sansStock)nfLignes.forEach(l=>{const p=DB.produits.find(x=>x.id===l.id);if(p){applyStockDelta(l.id,session.boutique==='B1'?'s1':'s2',-l.qty);}});
   if(mode==='credit'&&client)client.credit=(client.credit||0)+total;
   // ID unique: préfixe utilisateur + timestamp pour éviter collisions entre appareils
@@ -5665,6 +5687,7 @@ function nfValider(){
     client.points=(client.points||0)+newPoints;
     if(newPoints>0)toast('🎁 '+client.nom+' gagne '+newPoints+' point(s) fidélité !','info');}
   try{logAction(sansStock?'Facture sans stock':'Facture manuelle',fac.id+' — '+fac.client+' — '+fmt(total));}catch(e){}
+  try{controlerVenteSuspecte(fac,r);}catch(e){console.error('contrôle facture:',e);}
   save();currentFact=JSON.parse(JSON.stringify(fac));lastFactId=fac.id;soundOk();playBarakalLah();closeModal('modal-nf');renderFactures();
   toast(`✅ Facture ${fac.id} — ${fmt(total)} · Barakal lah 🤲`,'ok');setTimeout(()=>openFactDetail(fac.id),350);
 }
@@ -10707,8 +10730,8 @@ function controlerVenteSuspecte(fac,remisePct){
   // 1. Remise forte
   if(remisePct>=R.remiseMax)
     alerteSuspecte('remise','💸 Remise de '+remisePct+'% par '+qui+' ('+ou+') — facture '+fac.id+' : '+fmt(fac.total),{factureId:fac.id,montant:fac.total});
-  // 2. Prix baissé à la main dans le panier
-  const baisses=[];
+  // 2. Prix baissé à la main dans le panier (pas pour une facture sans stock : aucun bénéfice compté)
+  const baisses=[];if(fac.sansBenefice){/* rien */}else
   (fac.items||[]).forEach(i=>{
     const p=(DB.produits||[]).find(x=>x.id===i.id);
     if(p&&Number(i.prix)<Number(p.prix))baisses.push(i.nom+' '+fmt(i.prix)+' au lieu de '+fmt(p.prix)+(i.qty>1?' ×'+i.qty:''));
@@ -10719,7 +10742,7 @@ function controlerVenteSuspecte(fac,remisePct){
   }
   // 3. Vente à perte
   const cout=(fac.items||[]).reduce((s,i)=>s+(Number(i.achat)||0)*(Number(i.qty)||0),0);
-  if(cout>0&&fac.total<cout)
+  if(!fac.sansBenefice&&cout>0&&fac.total<cout)
     alerteSuspecte('perte','🔻 Vente à perte par '+qui+' ('+ou+') — facture '+fac.id+' : '+fmt(fac.total)+' pour un coût de '+fmt(cout),{factureId:fac.id,montant:cout-fac.total});
   // 4. Vente en dehors des heures d'ouverture (heure de Dakar)
   const h=maintenant().getUTCHours();
