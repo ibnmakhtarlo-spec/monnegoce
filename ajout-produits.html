@@ -71,6 +71,12 @@ textarea{resize:vertical;min-height:80px;}
 .marge{font-size:11px;color:var(--text2);margin-top:5px;}
 .marge b{color:var(--green);}
 .marge.neg b{color:var(--red);}
+#marge-calc{display:none;margin-top:8px;background:var(--surf2);border:1px solid var(--border);border-radius:11px;padding:8px 10px;}
+#marge-calc .mt{font-size:11px;color:var(--text2);margin-bottom:6px;}
+#marge-calc .mc{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+#marge-calc button{min-height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--border2);background:var(--surf);color:var(--text);font-weight:700;font-size:13px;cursor:pointer;}
+#marge-calc button.on{background:var(--gold);color:#111;border-color:var(--gold);}
+#marge-calc input{width:70px;min-height:36px;padding:0 8px;border-radius:9px;border:1px solid var(--border2);background:var(--surf);color:var(--text);font-size:14px;}
 #undo-bar{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);
   background:var(--hdr);border:1px solid #000;color:var(--hdr-text);border-radius:12px;padding:10px 10px 10px 16px;
   font-size:13px;font-weight:600;opacity:0;transition:all .25s;z-index:1000;max-width:92vw;
@@ -226,14 +232,24 @@ textarea{resize:vertical;min-height:80px;}
     <div class="row2">
       <div class="fg">
         <label>Prix d'achat (FCFA)</label>
-        <input id="f-achat" type="number" min="0" placeholder="0" oninput="majMarge()">
+        <input id="f-achat" type="number" min="0" placeholder="0" oninput="achatChange()">
       </div>
       <div class="fg">
         <label>Prix de vente (FCFA) *</label>
-        <input id="f-prix" type="number" min="0" placeholder="0" oninput="majMarge()">
+        <input id="f-prix" type="number" min="0" placeholder="0" oninput="prixManuel()">
       </div>
     </div>
     <div class="marge" id="marge-info"></div>
+    <div id="marge-calc">
+      <div class="mt">Calculer le prix de vente avec une marge (administrateur) :</div>
+      <div class="mc">
+        <button type="button" data-m="20" onclick="choisirMarge(20)">+20%</button>
+        <button type="button" data-m="30" onclick="choisirMarge(30)">+30%</button>
+        <button type="button" data-m="40" onclick="choisirMarge(40)">+40%</button>
+        <button type="button" data-m="50" onclick="choisirMarge(50)">+50%</button>
+        <input id="f-marge" type="number" min="0" max="500" placeholder="%" aria-label="Marge en pourcentage" oninput="choisirMarge(this.value,true)">
+      </div>
+    </div>
 
     <div class="fg" style="margin-top:11px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
@@ -513,7 +529,7 @@ async function connexionAjout(){
   localStorage.setItem('mn_ajout_id',(u.nom||u.id)+' ('+u.id+')');
   majBadgeId();
   document.getElementById('lg-pwd').value='';
-  document.getElementById('login-overlay').style.display='none';
+  document.getElementById('login-overlay').style.display='none';setTimeout(()=>{try{if(!produitEnEdition&&_margeAuto==null){const v=localStorage.getItem('ap_marge');if(v)_margeAuto=parseFloat(v);document.getElementById('f-marge').value=_margeAuto??'';}afficherMarges();}catch(e){}},0);
   toast('✅ Bienvenue '+(u.nom||u.id),'ok');
   if(fbConnected)chargerCatalogue();
 }
@@ -527,7 +543,7 @@ function deconnexionAjout(){
 (function(){
   try{
     const s=JSON.parse(sessionStorage.getItem('mn_ajout_session')||'null');
-    if(s&&Date.now()-s.t<30*60*1000){sessionAjout=s;document.getElementById('login-overlay').style.display='none';}
+    if(s&&Date.now()-s.t<30*60*1000){sessionAjout=s;document.getElementById('login-overlay').style.display='none';setTimeout(()=>{try{if(!produitEnEdition&&_margeAuto==null){const v=localStorage.getItem('ap_marge');if(v)_margeAuto=parseFloat(v);document.getElementById('f-marge').value=_margeAuto??'';}afficherMarges();}catch(e){}},0);}
   }catch(e){}
 })();
 // Verrouillage automatique après 30 minutes sans activité
@@ -653,6 +669,7 @@ function chargerProduit(id){
   document.getElementById('ajout-stock-zone').style.display='block';
   document.getElementById('f-ajout-s1').value='';
   document.getElementById('f-ajout-s2').value='';
+  _margeAuto=null;document.getElementById('f-marge').value='';afficherMarges();   // produit existant : on garde son prix
   majMarge();
   majUniteLabels();
   window.scrollTo({top:document.getElementById('form-titre').offsetTop-70,behavior:'smooth'});
@@ -676,6 +693,8 @@ function nouveauFormulaire(){
   document.getElementById('stock-zone').style.display='';
   document.getElementById('ajout-stock-zone').style.display='none';
   document.getElementById('marge-info').textContent='';
+  {let m=null;try{const v=localStorage.getItem('ap_marge');if(v!==null&&v!=='')m=parseFloat(v);}catch(e){}
+   _margeAuto=(m!=null&&!isNaN(m))?m:null;document.getElementById('f-marge').value=_margeAuto??'';afficherMarges();}
   document.getElementById('srch').value='';
   document.getElementById('srch-res').innerHTML='';
   majUniteLabels();
@@ -735,6 +754,29 @@ function verifierSimilaire(){
   },350);
 }
 
+// ══ MARGE : calcul du prix de vente depuis le prix d'achat (administrateur) ══
+// Prix de vente = prix d'achat + marge %, arrondi aux 50 F supérieurs. La marge choisie est gardée.
+let _margeAuto=null;
+function _estAdmin(){return !!(sessionAjout&&sessionAjout.role==='admin');}
+function _arrondi50(v){return Math.ceil(v/50)*50;}
+function appliquerMarge(){
+  if(_margeAuto==null||!_estAdmin())return;
+  const achat=parseFloat(document.getElementById('f-achat').value)||0;if(!achat)return;
+  document.getElementById('f-prix').value=_arrondi50(achat*(1+_margeAuto/100));
+}
+function choisirMarge(m,saisie){
+  m=parseFloat(m);if(isNaN(m)||m<0){_margeAuto=null;afficherMarges();majMarge();return;}
+  _margeAuto=m;try{localStorage.setItem('ap_marge',String(m));}catch(e){}
+  if(!saisie)document.getElementById('f-marge').value=m;
+  afficherMarges();appliquerMarge();majMarge();
+}
+function afficherMarges(){
+  const box=document.getElementById('marge-calc');if(!box)return;
+  box.style.display=_estAdmin()?'block':'none';
+  box.querySelectorAll('button[data-m]').forEach(b=>b.classList.toggle('on',_margeAuto!=null&&Number(b.dataset.m)===_margeAuto));
+}
+function achatChange(){appliquerMarge();majMarge();}
+function prixManuel(){_margeAuto=null;afficherMarges();majMarge();}   // prix tapé à la main : on ne le remplace plus
 function majMarge(){
   const achat=parseFloat(document.getElementById('f-achat').value)||0;
   const prix=parseFloat(document.getElementById('f-prix').value)||0;
@@ -746,7 +788,7 @@ function majMarge(){
   const pct=Math.round(marge/prix*100);
   if(marge<0){el.className='marge neg';el.innerHTML='🚨 <b>Vente à perte</b> : '+fmt(-marge)+' de moins que l\'achat';}
   else if(marge===0){el.className='marge neg';el.innerHTML='⚠️ <b>Marge nulle</b>';}
-  else{el.className='marge';el.innerHTML='Marge : <b>'+fmt(marge)+'</b> ('+pct+'%)';}
+  else{el.className='marge';el.innerHTML='Marge : <b>'+fmt(marge)+'</b> par article · +'+Math.round(marge/achat*100)+'% sur l\'achat ('+pct+'% du prix de vente)';}
 }
 
 // ── Photo : appareil photo ou import (partagée entre produit et facture) ──
@@ -928,7 +970,7 @@ async function enregistrerProduit(){
   if(!fbConnected){toast('⛔ Connexion requise pour enregistrer','err');return;}
 
   const achat=parseFloat(document.getElementById('f-achat').value)||0;
-  if(achat>prix&&!confirm('🚨 Le prix de vente est inférieur au prix d\'achat.\\n\\nEnregistrer quand même ?'))return;
+  if(achat>prix&&!confirm('🚨 Le prix de vente est inférieur au prix d\'achat.\n\nEnregistrer quand même ?'))return;
 
   try{
     // Relire le catalogue au dernier moment pour ne pas écraser une modification

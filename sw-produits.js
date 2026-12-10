@@ -3,7 +3,7 @@
    bloquée sur une ancienne version. Sert de copie hors-ligne uniquement en
    secours, si aucune connexion n'est disponible. */
 
-const CACHE = 'mn-produits-v1';
+const CACHE = 'mn-produits-v2';
 const ESSENTIELS = ['./ajout-produits.html', './manifest-produits.json', './icon-produits-192.png'];
 
 self.addEventListener('install', e => {
