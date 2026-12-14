@@ -1002,7 +1002,8 @@ async function enregistrerProduit(){
       photo:photoActuelle,
       alerte:parseInt(document.getElementById('f-alerte').value)||2,
       unite:document.getElementById('f-unite').value||'pièce',
-      _updated:Date.now()
+      // toujours plus récent que la version modifiée (horloges d'appareils différentes)
+      _updated:Math.max(Date.now(),(Number(ancienneFiche&&ancienneFiche._updated)||0)+1)
     };
 
     // Modification : on garde les autres informations du produit (code-barres, codes supplémentaires, stock…)
