@@ -5869,12 +5869,16 @@ function saveRetour(){
     return;
   }
   const qty=parseInt(document.getElementById('mr-qty').value)||1;
-  if(qty>itemFact.qty){
-    soundErr();toast('⛔ Quantité retournée ('+qty+') supérieure à la quantité vendue ('+itemFact.qty+')','err');
+  // Déjà retourné pour cette facture et ce produit (retours précédents) : on ne peut pas rendre plus que vendu
+  const dejaRendu=(DB.retours||[]).filter(r=>r&&r.factRef===factId&&(r.pid?r.pid===pid:r.produit===p.nom)).reduce((s,r)=>s+(Number(r.qty)||0),0);
+  const reste=Math.max(0,(Number(itemFact.qty)||0)-dejaRendu);
+  if(reste<=0){soundErr();toast('⛔ Ce produit de la facture '+factId+' a déjà été entièrement retourné ('+dejaRendu+')','err');return;}
+  if(qty>reste){
+    soundErr();toast('⛔ Quantité retournée ('+qty+') supérieure au reste à retourner ('+reste+' sur '+itemFact.qty+' vendu'+(dejaRendu?', '+dejaRendu+' déjà retourné':'')+')','err');
     return;
   }
   if(p&&!fact.sansStock){applyStockDelta(p.id,session.boutique==='B1'?'s1':'s2',qty);logMouvement(p.id,p.nom,'retour',qty,session.boutique,'Retour facture '+factId);}
-  const r={id:'RT'+Date.now().toString(36).toUpperCase().slice(-6),factRef:factId,client:c?.nom||fact.client||'Anonyme',produit:p?.nom||'Inconnu',qty,montant:parseFloat(document.getElementById('mr-mont').value)||0,motif:document.getElementById('mr-motif').value,date:maintenant().toISOString()};
+  const r={id:'RT'+Date.now().toString(36).toUpperCase().slice(-6),factRef:factId,pid,client:c?.nom||fact.client||'Anonyme',produit:p?.nom||'Inconnu',qty,montant:parseFloat(document.getElementById('mr-mont').value)||0,motif:document.getElementById('mr-motif').value,date:maintenant().toISOString()};
   DB.retours.push(r);
   logAction&&logAction('Retour produit',r.produit+' x'+qty+' — Facture '+factId);
   save();closeModal('modal-retour');renderRetours();toast('Retour enregistré ✅','ok');
