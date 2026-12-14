@@ -2001,6 +2001,16 @@ canvas.chart-canvas{display:block;width:100%!important;}
       <label>Montant à solder (FCFA)</label>
       <input type="number" id="sp-montant" min="1" placeholder="0" style="width:100%;background:var(--surf2);border:1px solid var(--border2);border-radius:7px;padding:8px 10px;color:var(--text);font-family:var(--mono);font-size:15px;font-weight:700;outline:none;">
     </div>
+    <div style="display:flex;gap:6px;margin:-4px 0 10px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-ghost btn-xs" onclick="document.getElementById('sp-montant').value=(DB.clients.find(x=>x.id===document.getElementById('sp-cl-id').value)?.credit||0)">Tout le montant</button>
+    </div>
+    <div class="fg">
+      <label>Payé en</label>
+      <select id="sp-mode" style="width:100%;background:var(--surf2);border:1px solid var(--border2);border-radius:7px;padding:8px 10px;color:var(--text);">
+        <option value="especes">Espèces</option><option value="wave">Wave</option><option value="orange">Orange Money</option><option value="mobile">Mobile Money</option><option value="carte">Carte</option>
+      </select>
+      <div style="font-size:10px;color:var(--text2);margin-top:4px;">Le paiement est compté dans la caisse du jour (clôture et trésorerie).</div>
+    </div>
     <button class="btn btn-gold" style="width:100%;margin-top:10px;" onclick="confirmSolderPartiel()">✅ Confirmer le paiement</button>
   </div>
 </div>
@@ -5879,8 +5889,17 @@ function saveRetour(){
   }
   if(p&&!fact.sansStock){applyStockDelta(p.id,session.boutique==='B1'?'s1':'s2',qty);logMouvement(p.id,p.nom,'retour',qty,session.boutique,'Retour facture '+factId);}
   const r={id:'RT'+Date.now().toString(36).toUpperCase().slice(-6),factRef:factId,pid,client:c?.nom||fact.client||'Anonyme',produit:p?.nom||'Inconnu',qty,montant:parseFloat(document.getElementById('mr-mont').value)||0,motif:document.getElementById('mr-motif').value,date:maintenant().toISOString()};
+  // Facture à crédit (ou acompte) : l'article rendu n'est plus dû → la dette du client baisse
+  if(fact.mode==='credit'||fact.mode==='acompte'){
+    const valeur=r.montant>0?r.montant:Math.round((Number(itemFact.prix)||0)*qty*(1-(Number(fact.remise)||0)/100));
+    const cl=fact.clientId?DB.clients.find(x=>x.id===fact.clientId):null;
+    if(cl&&(fact.boutique||session.boutique)===session.boutique){
+      const baisse=Math.min(Number(cl.credit)||0,valeur);
+      if(baisse>0){cl.credit=(Number(cl.credit)||0)-baisse;r.creditReduit=baisse;toast('💳 Dette de '+cl.nom+' réduite de '+fmt(baisse),'info');}
+    }else if(fact.clientId){toast('⚠️ Facture d\'une autre boutique : réduisez la dette du client dans sa boutique','err');}
+  }
   DB.retours.push(r);
-  logAction&&logAction('Retour produit',r.produit+' x'+qty+' — Facture '+factId);
+  logAction&&logAction('Retour produit',r.produit+' x'+qty+' — Facture '+factId+(r.creditReduit?' — dette réduite de '+fmt(r.creditReduit):''));
   save();closeModal('modal-retour');renderRetours();toast('Retour enregistré ✅','ok');
 }
 function renderRetours(){
@@ -7557,7 +7576,7 @@ function renderTresorerie(){
   const caMois=DB.factures.filter(f=>f.date.startsWith(moisStr)).reduce((s,f)=>s+f.total,0);
   const depMois=DB.depenses.filter(d=>d.date.startsWith(moisStr)).reduce((s,d)=>s+d.montant,0);
   const totalFonds=DB.caisses.reduce((s,c)=>s+(c.fond||0),0);
-  const totalEspecesEncaisse=DB.factures.filter(f=>f.mode==='especes').reduce((s,f)=>s+f.total,0);
+  const totalEspecesEncaisse=DB.factures.filter(f=>f.mode==='especes').reduce((s,f)=>s+f.total,0)+_somme(reglementsCredit({mode:'especes'}));
   _majApresCreances();const _crT=creancesToutes();
   const totalCreances=_crT.total;
   const soldeNet=totalFonds+totalEspecesEncaisse-DB.depenses.reduce((s,d)=>s+d.montant,0);
@@ -7578,7 +7597,7 @@ function renderTresorerie(){
 
   // Fonds par caisse
   document.getElementById('treso-caisses').innerHTML=DB.caisses.map(c=>{
-    const ventesC=DB.factures.filter(f=>f.caisse===c.id&&f.mode==='especes').reduce((s,f)=>s+f.total,0);
+    const ventesC=DB.factures.filter(f=>f.caisse===c.id&&f.mode==='especes').reduce((s,f)=>s+f.total,0)+_somme(reglementsCredit({caisse:c.id,mode:'especes'}));
     return`<div style="background:var(--surf2);border:1px solid var(--border2);border-radius:10px;padding:11px;">
       <div style="font-size:11px;color:var(--text2);">${c.nom}</div>
       <div style="font-size:17px;font-weight:900;color:var(--gold);margin:4px 0;">${fmt((c.fond||0)+ventesC)}</div>
@@ -7589,12 +7608,13 @@ function renderTresorerie(){
   // Mouvements financiers récents (ventes + dépenses fusionnées)
   const mvts=[
     ...DB.factures.slice(0,15).map(f=>({date:f.date,type:'vente',lib:'Vente '+f.id+' — '+f.client,montant:f.total})),
-    ...DB.depenses.slice(0,15).map(d=>({date:d.date,type:'depense',lib:d.lib,montant:-d.montant}))
+    ...DB.depenses.slice(0,15).map(d=>({date:d.date,type:'depense',lib:d.lib,montant:-d.montant})),
+    ...reglementsCredit().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,15).map(r=>({date:r.date,type:'reglement',lib:'Paiement créance — '+r.client+' ('+r.mode+')',montant:Number(r.montant)||0}))
   ].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,20);
   document.getElementById('tb-treso-mvts').innerHTML=mvts.length?mvts.map(m=>`<tr>
     <td style="font-size:10px;">${new Date(m.date).toLocaleDateString('fr-FR')} ${new Date(m.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</td>
-    <td><span class="badge ${m.type==='vente'?'bg':'br'}">${m.type==='vente'?'💰 Vente':'💸 Dépense'}</span></td>
-    <td style="font-size:11px;">${m.lib}</td>
+    <td><span class="badge ${m.type==='depense'?'br':'bg'}">${m.type==='vente'?'💰 Vente':m.type==='reglement'?'💳 Créance payée':'💸 Dépense'}</span></td>
+    <td style="font-size:11px;">${escapeHtml(m.lib)}</td>
     <td class="mono" style="font-weight:700;color:${m.montant>0?'var(--green)':'var(--red)'};">${m.montant>0?'+':''}${fmt(m.montant)}</td>
   </tr>`).join(''):`<tr><td colspan="4" class="empty"><div class="ei">🏦</div>Aucun mouvement</td></tr>`;
 
@@ -7820,7 +7840,7 @@ function renderClients(){const q=(document.getElementById('srch-cl')?.value||'')
 function editClient(id){const c=DB.clients.find(x=>x.id===id);document.getElementById('mc-id').value=c.id;document.getElementById('mc-nom').value=c.nom;document.getElementById('mc-tel').value=c.tel||'';document.getElementById('mc-email').value=c.email||'';document.getElementById('mc-ville').value=c.ville||'';openModal('modal-client');}
 function delClient(id){const c=DB.clients.find(x=>x.id===id);if(!c)return;safeDelete(`Client : ${c.nom}`,()=>{DB.clients=DB.clients.filter(x=>x.id!==id);logAction&&logAction('Suppression client',c.nom);save();renderClients();refreshAllSelects();});}
 function openFicheClient(id){const c=DB.clients.find(x=>x.id===id);if(!c)return;document.getElementById('fc-titre').textContent=`👤 ${c.nom}`;const factures=DB.factures.filter(f=>f.clientId===id).reverse();const prefs={};factures.forEach(f=>f.items.forEach(i=>prefs[i.nom]=(prefs[i.nom]||0)+i.qty));const top=Object.entries(prefs).sort((a,b)=>b[1]-a[1]).slice(0,3);document.getElementById('fc-content').innerHTML=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:11px;"><div style="background:var(--surf2);border-radius:7px;padding:9px;font-size:12px;"><div style="font-size:9px;color:var(--text2);margin-bottom:6px;font-weight:700;text-transform:uppercase;">Contact</div><div>📱 ${c.tel||'—'}</div><div>📍 ${c.ville||'—'}</div></div><div style="background:var(--surf2);border-radius:7px;padding:9px;"><div style="font-size:9px;color:var(--text2);margin-bottom:6px;font-weight:700;text-transform:uppercase;">Stats</div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;"><span>Achats</span><span class="badge bb">${c.achats||0}</span></div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;"><span>Total</span><span class="mono" style="color:var(--green);font-weight:700">${fmt(c.total||0)}</span></div><div style="display:flex;justify-content:space-between;font-size:12px;"><span>Crédit</span><span class="mono" style="color:${(c.credit||0)>0?'var(--red)':'var(--text2)'};font-weight:700">${fmt(c.credit||0)}</span></div></div></div>${top.length?`<div style="background:var(--goldf);border:1px solid rgba(240,165,0,.2);border-radius:7px;padding:9px;margin-bottom:9px;"><div style="font-size:9px;color:var(--gold);font-weight:700;margin-bottom:5px;text-transform:uppercase;">⭐ Préférés</div><div style="display:flex;gap:4px;flex-wrap:wrap;">${top.map(([n,q])=>`<span class="badge by">${n} (×${q})</span>`).join('')}</div></div>`:''} ${(c.credit||0)>0?`<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:7px;padding:9px;margin-bottom:9px;"><div style="font-weight:700;color:var(--red);font-size:12px;">⚠️ Crédit: ${fmt(c.credit)}</div><button class="btn btn-green btn-xs" style="margin-top:5px;" onclick="solderCredit('${c.id}')">✅ Solder tout</button><button class="btn btn-gold btn-xs" style="margin-top:5px;margin-left:4px;" onclick="solderPartiel(\'${c.id}\')">💰 Partiel</button></div>`:''}<div class="twrap card"><table><thead><tr><th>#</th><th>Total</th><th>Mode</th><th>Date</th></tr></thead><tbody>${factures.length?factures.map(f=>`<tr><td class="mono" style="color:var(--gold);cursor:pointer;font-size:10px;" onclick="closeModal('modal-fiche-client');openFactDetail('${f.id}')">${f.id}</td><td class="mono" style="color:var(--green);font-weight:700">${fmt(f.total)}</td><td style="font-size:10px;">${f.mode}</td><td style="font-size:10px;">${new Date(f.date).toLocaleDateString('fr-FR')}</td></tr>`).join(''):`<tr><td colspan="4" class="empty">Aucun achat</td></tr>`}</tbody></table></div>`;document.getElementById('fc-wa-btn').onclick=()=>{if(c.tel)window.open(`https://wa.me/${c.tel.replace(/\D/g,'')}?text=Bonjour ${encodeURIComponent(c.nom)} 🙏`,'_blank');else toast('Pas de téléphone','err');};openModal('modal-fiche-client');}
-function solderCredit(id){const c=DB.clients.find(x=>x.id===id);if(!c)return;if(!confirm('Solder TOUTE la créance de '+c.nom+' ('+fmt(c.credit)+') ?'))return;const montantSolde=c.credit;c.credit=0;logAction&&logAction('Créance soldée',c.nom+' — '+fmt(montantSolde));save();toast('Crédit soldé ✅','ok');openFicheClient(id);}
+function solderCredit(id){const c=DB.clients.find(x=>x.id===id);if(!c||!c.credit)return;solderPartiel(id);document.getElementById('sp-montant').value=c.credit;}
 
 // ══ DASHBOARD ══
 // ══ BLOC PERFORMANCE (CA + bénéfices par période) ══
@@ -8365,6 +8385,20 @@ function renderCaissesConfig(){
   document.getElementById('caisses-list').innerHTML=html||`<div class="empty"><div class="ei">💰</div>Aucune caisse</div>`;
 }
 // ══ CLÔTURE DE CAISSE ══
+// Paiements de créances reçus (boutique ouverte), filtrables par jour / caisse / mode
+function reglementsCredit(f){
+  f=f||{};const out=[];
+  (DB.clients||[]).forEach(c=>(c&&Array.isArray(c.reglements)?c.reglements:[]).forEach(r=>{
+    if(!r||!r.date)return;
+    if(f.jour&&!String(r.date).startsWith(f.jour))return;
+    if(f.mois&&!String(r.date).startsWith(f.mois))return;
+    if(f.caisse&&r.caisse!==f.caisse)return;
+    if(f.mode&&r.mode!==f.mode)return;
+    out.push({...r,client:c.nom,clientId:c.id});
+  }));
+  return out;
+}
+const _somme=l=>l.reduce((s,r)=>s+(Number(r.montant)||0),0);
 function cloturerCaisse(caisseId){
   const c=DB.caisses.find(x=>x.id===caisseId);if(!c)return;
   const todayStr=today();
@@ -8373,7 +8407,9 @@ function cloturerCaisse(caisseId){
   const ben=ventesJour.reduce((s,f)=>s+f.items.reduce((ss,i)=>ss+(i.prix-(i.achat||0))*i.qty,0),0);
   const byMode={};ventesJour.forEach(f=>byMode[f.mode]=(byMode[f.mode]||0)+f.total);
   const fond=c.fond||0;
-  const totalEspeces=byMode['especes']||0;
+  const _regs=reglementsCredit({jour:todayStr,caisse:caisseId});
+  const regByMode={};_regs.forEach(r=>regByMode[r.mode]=(regByMode[r.mode]||0)+(Number(r.montant)||0));
+  const totalEspeces=(byMode['especes']||0)+(regByMode['especes']||0);
   const fondFinal=fond+totalEspeces;
   // Espèces réellement comptées: permet de repérer un écart de caisse
   let compte=null;
@@ -8391,6 +8427,7 @@ function cloturerCaisse(caisseId){
     vendeur:session.user?.nom,
     nbVentes:ventesJour.length,
     ca,ben,byMode,fond,fondFinal,
+    reglements:{total:_somme(_regs),nb:_regs.length,byMode:regByMode},
     ecart:fondFinal-fond,
     especesComptees:compte,
     ecartCaisse:compte===null?null:compte-fondFinal
@@ -8419,6 +8456,7 @@ function cloturerCaisse(caisseId){
         <span>💰 CA Total</span><span style="color:var(--green);font-weight:900;">${fmt(ca)}</span>
       </div>
       ${Object.entries(byMode).map(([m,v])=>`<div style="display:flex;justify-content:space-between;padding:4px 6px;font-size:11px;color:var(--text2);"><span>${payIcon(m,14)} ${m}</span><span>${fmt(v)}</span></div>`).join('')}
+      ${_regs.length?`<div style="display:flex;justify-content:space-between;padding:6px;background:var(--surf2);border-radius:6px;"><span>💳 Créances payées (${_regs.length})</span><span style="color:var(--green);font-weight:800;">+${fmt(_somme(_regs))}</span></div>`+Object.entries(regByMode).map(([m,v])=>`<div style="display:flex;justify-content:space-between;padding:4px 6px;font-size:11px;color:var(--text2);"><span>${payIcon(m,14)} ${m}</span><span>${fmt(v)}</span></div>`).join(''):''}
       <div style="display:flex;justify-content:space-between;padding:6px;background:var(--surf2);border-radius:6px;">
         <span>🏦 Fond caisse initial</span><span>${fmt(fond)}</span>
       </div>
@@ -8698,6 +8736,7 @@ function solderPartiel(id){
   document.getElementById('sp-cl-credit').textContent=fmt(c.credit);
   document.getElementById('sp-montant').value='';
   document.getElementById('sp-montant').max=c.credit;
+  {const m=document.getElementById('sp-mode');if(m)m.value='especes';}
   openModal('modal-solder-partiel');
   setTimeout(()=>document.getElementById('sp-montant').focus(),100);
 }
@@ -8708,8 +8747,14 @@ function confirmSolderPartiel(){
   if(isNaN(montant)||montant<=0){soundErr();toast('Montant invalide','err');return;}
   if(montant>c.credit){soundErr();toast('Montant supérieur à la créance','err');return;}
   c.credit=Math.max(0,c.credit-montant);
-  logAction&&logAction('Paiement partiel créance',c.nom+' — '+fmt(montant));
-  save();renderCreances();closeModal('modal-solder-partiel');
+  // Le paiement reçu est un encaissement : il est gardé sur la fiche du client (synchronisé avec elle)
+  const mode=document.getElementById('sp-mode')?.value||'especes';
+  c.reglements=Array.isArray(c.reglements)?c.reglements:[];
+  c.reglements.push({id:'RG'+Date.now().toString(36).toUpperCase(),date:maintenant().toISOString(),montant,mode,caisse:session.caisse||'',boutique:session.boutique,userId:session.user?.id||'',vendeur:session.user?.nom||''});
+  if(c.reglements.length>200)c.reglements=c.reglements.slice(-200);
+  logAction&&logAction(c.credit===0?'Créance soldée':'Paiement partiel créance',c.nom+' — '+fmt(montant)+' ('+mode+')');
+  save();try{renderCreances();}catch(e){}closeModal('modal-solder-partiel');
+  try{if(document.getElementById('sec-clients')?.classList.contains('active'))renderClients();}catch(e){}
   addNotif('Paiement partiel',`${c.nom} — ${fmt(montant)} soldé`,'ok');
   toast(`${fmt(montant)} soldé pour ${c.nom} ✅`,'ok');
 }
