@@ -1005,8 +1005,10 @@ async function enregistrerProduit(){
       _updated:Date.now()
     };
 
+    // Modification : on garde les autres informations du produit (code-barres, codes supplémentaires, stock…)
+    const ficheFinale=ancienneFiche?Object.assign({},ancienneFiche,fiche):fiche;
     const idx=liste.findIndex(p=>p&&p.id===id);
-    if(idx>=0)liste[idx]=fiche; else liste.push(fiche);
+    if(idx>=0)liste[idx]=ficheFinale; else liste.push(ficheFinale);
 
     await fbDB.ref('negoce/shared/data/produits').set(liste);
 
