@@ -2002,7 +2002,7 @@ canvas.chart-canvas{display:block;width:100%!important;}
       <input type="number" id="sp-montant" min="1" placeholder="0" style="width:100%;background:var(--surf2);border:1px solid var(--border2);border-radius:7px;padding:8px 10px;color:var(--text);font-family:var(--mono);font-size:15px;font-weight:700;outline:none;">
     </div>
     <div style="display:flex;gap:6px;margin:-4px 0 10px;flex-wrap:wrap;">
-      <button type="button" class="btn btn-ghost btn-xs" onclick="document.getElementById('sp-montant').value=(DB.clients.find(x=>x.id===document.getElementById('sp-cl-id').value)?.credit||0)">Tout le montant</button>
+      <button type="button" class="btn btn-ghost btn-xs" onclick="document.getElementById('sp-montant').value=(clientParId(document.getElementById('sp-cl-id').value)?.credit||0)">Tout le montant</button>
     </div>
     <div class="fg">
       <label>Payé en</label>
@@ -4525,7 +4525,7 @@ function selectPOSClient(id,nom){
   setTimeout(()=>{try{memoriserPanier();}catch(e){}},0);
   document.getElementById('pos-cl-id').value=id;document.getElementById('pos-cl-srch').value=nom;document.getElementById('pos-cl-drop').style.display='none';
   const badge=document.getElementById('pos-cl-badge');badge.style.display='block';badge.textContent=`👤 ${nom}`;
-  const c=DB.clients.find(x=>x.id===id);if(c&&(c.credit||0)>0)badge.textContent+=` — Crédit: ${fmt(c.credit)}`;
+  const c=clientParId(id);if(c&&(c.credit||0)>0)badge.textContent+=` — Crédit: ${fmt(c.credit)}`;
   try{afficherFicheClientPOS(id);}catch(e){console.error('fiche client:',e);}
 }
 function clearPOSClientSel(){document.getElementById('pos-cl-id').value='';document.getElementById('pos-cl-srch').value='';document.getElementById('pos-cl-badge').style.display='none';const fz=document.getElementById('pos-cl-fiche');if(fz){fz.style.display='none';fz.innerHTML='';}}
@@ -4739,7 +4739,7 @@ function validerVente(){
   } else if(coutTotal>0&&total===coutTotal){
     if(!confirm(session.user?.role==='admin'?'⚠️ MARGE NULLE\n\nCette vente ne rapporte aucun bénéfice.\n\nValider quand même ?':'⚠️ PRIX AU MINIMUM\n\nCe prix est le plus bas autorisé. Valider quand même ?'))return;
   }
-  const cid=document.getElementById('pos-cl-id').value||'';const client=DB.clients.find(c=>c.id===cid);
+  const cid=document.getElementById('pos-cl-id').value||'';const client=clientParId(cid);
   // Mode Acompte: exige un client sélectionné
   let acompteVerse=0,soldeAcompte=0;
   if(mode==='acompte'){
@@ -5270,7 +5270,7 @@ async function buildPDFBytes(f){
     doc.setFillColor(...acc);doc.rect(x,y+3,1.2,bh-6,'F');
     police(7.5,'bold',acc);txt(t,x+5,y+6.5);
   });
-  const cli=DB.clients.find(c=>c.id===f.clientId);
+  const cli=clientParId(f.clientId);
   police(11,'bold',encre);txt(doc.splitTextToSize(f.client||'Client',bw-10)[0],M+5,y+13);
   police(8.5,'normal',gris);
   let cy=y+18.5;
@@ -5367,7 +5367,7 @@ function factureHTML(f){
   const items=(f.items||[]).map(i=>({nom:i.nom,qty:Number(i.qty)||0,prix:Number(i.prix)||0,unite:i.unite||''}));
   const sous=Number(f.sousTotal)||items.reduce((t,i)=>t+i.prix*i.qty,0);
   const remPct=Number(f.remise)||0,rem=Math.round(sous*remPct/100),total=Number(f.total)||sous-rem;
-  const d=new Date(f.date);const cli=DB.clients.find(x=>x.id===f.clientId);
+  const d=new Date(f.date);const cli=clientParId(f.clientId);
   const lettres=montantEnLettres(total);
   let extra='';
   if(f.mode==='acompte'){const av=Number(f.acompteVerse)||0;extra=`<tr><td>Acompte versé</td><td style="color:#16a34a">${_fmtBase(av)} FCFA</td></tr><tr><td>Reste à payer</td><td style="color:#dc2626">${_fmtBase(Math.max(0,total-av))} FCFA</td></tr>`;}
@@ -5670,7 +5670,7 @@ function nfValider(){
     return;
   }
   const sub=nfLignes.reduce((s,l)=>s+l.prix*l.qty,0);const r=parseFloat(document.getElementById('nf-remise').value)||0;const total=sub*(1-r/100);
-  const cid=document.getElementById('nf-cl-id').value||'';const client=DB.clients.find(c=>c.id===cid);const mode=document.getElementById('nf-pay').value;
+  const cid=document.getElementById('nf-cl-id').value||'';const client=clientParId(cid);const mode=document.getElementById('nf-pay').value;
   const sansStock=nfSansStock();
   // ══ PROTECTION VENTE À PERTE (comme à la caisse) ══
   if(!sansStock){
@@ -5872,7 +5872,7 @@ function saveRetour(){
     soundErr();toast('⛔ Numéro de facture introuvable — vérifiez la saisie','err');
     return;
   }
-  const cid=document.getElementById('mr-cl').value;const c=DB.clients.find(x=>x.id===cid);
+  const cid=document.getElementById('mr-cl').value;const c=clientParId(cid);
   const pid=document.getElementById('mr-prod').value;const p=DB.produits.find(x=>x.id===pid);
   if(!p){soundErr();toast('Sélectionnez un produit','err');return;}
   // Vérifier que ce produit fait bien partie de la facture
@@ -5895,7 +5895,7 @@ function saveRetour(){
   // Facture à crédit (ou acompte) : l'article rendu n'est plus dû → la dette du client baisse
   if(fact.mode==='credit'||fact.mode==='acompte'){
     const valeur=r.montant>0?r.montant:Math.round((Number(itemFact.prix)||0)*qty*(1-(Number(fact.remise)||0)/100));
-    const cl=fact.clientId?DB.clients.find(x=>x.id===fact.clientId):null;
+    const cl=fact.clientId?clientParId(fact.clientId):null;
     if(cl&&(fact.boutique||session.boutique)===session.boutique){
       const baisse=Math.min(Number(cl.credit)||0,valeur);
       if(baisse>0){cl.credit=(Number(cl.credit)||0)-baisse;r.creditReduit=baisse;toast('💳 Dette de '+cl.nom+' réduite de '+fmt(baisse),'info');}
@@ -7838,7 +7838,7 @@ function editFourn(id){const f=DB.fournisseurs.find(x=>x.id===id);document.getEl
 function delFourn(id){const f=DB.fournisseurs.find(x=>x.id===id);if(!f)return;safeDelete(`Fournisseur : ${f.nom}`,()=>{DB.fournisseurs=DB.fournisseurs.filter(x=>x.id!==id);logAction&&logAction('Suppression fournisseur',f.nom);save();renderFourn();});}
 
 // ══ CLIENTS ══
-function saveClient(){const nom=document.getElementById('mc-nom').value.trim();if(!nom){soundErr();toast('Nom obligatoire','err');return;}const eid=document.getElementById('mc-id').value;const ex=eid?DB.clients.find(x=>x.id===eid):null;
+function saveClient(){const nom=document.getElementById('mc-nom').value.trim();if(!nom){soundErr();toast('Nom obligatoire','err');return;}const eid=document.getElementById('mc-id').value;const ex=eid?clientParId(eid):null;
   // Client déjà enregistré ? (même téléphone = refusé, même nom = confirmation)
   {const _tel=String(document.getElementById('mc-tel').value||'').replace(/\D/g,'').slice(-9);
    const _autres=(DB.clients||[]).filter(x=>x&&x.id!==eid);
@@ -7848,12 +7848,12 @@ function saveClient(){const nom=document.getElementById('mc-nom').value.trim();i
      return;}
    const _memeNom=_autres.find(x=>x.nom&&_norm(x.nom)===_norm(nom));
    if(_memeNom&&!confirm('⚠️ Un client nommé « '+_memeNom.nom+' »'+(_memeNom.tel?' ('+_memeNom.tel+')':'')+' est déjà enregistré.\n\nOK = enregistrer quand même (autre personne du même nom)\nAnnuler = ne rien créer'))return;}
-  const c={id:eid||('CL'+Date.now().toString(36).toUpperCase().slice(-5)),nom,tel:document.getElementById('mc-tel').value,email:document.getElementById('mc-email').value,ville:document.getElementById('mc-ville').value,achats:ex?.achats||0,total:ex?.total||0,credit:ex?.credit||0};if(eid){const i=DB.clients.findIndex(x=>x.id===eid);DB.clients[i]=Object.assign({},DB.clients[i],c);}else DB.clients.push(c);save();closeModal('modal-client');renderClients();refreshAllSelects();document.getElementById('mc-id').value='';['mc-nom','mc-tel','mc-email','mc-ville'].forEach(i=>document.getElementById(i).value='');toast('Client enregistré ✅','ok');}
+  const c={id:eid||('CL'+Date.now().toString(36).toUpperCase().slice(-5)),boutique:ex?.boutique||session.boutique,nom,tel:document.getElementById('mc-tel').value,email:document.getElementById('mc-email').value,ville:document.getElementById('mc-ville').value,achats:ex?.achats||0,total:ex?.total||0,credit:ex?.credit||0};if(eid){const i=DB.clients.findIndex(x=>x.id===eid);DB.clients[i]=Object.assign({},DB.clients[i],c);}else DB.clients.push(c);save();closeModal('modal-client');renderClients();refreshAllSelects();document.getElementById('mc-id').value='';['mc-nom','mc-tel','mc-email','mc-ville'].forEach(i=>document.getElementById(i).value='');toast('Client enregistré ✅','ok');}
 function renderClients(){const q=(document.getElementById('srch-cl')?.value||'').toLowerCase();const list=DB.clients.filter(c=>!q||c.nom.toLowerCase().includes(q)||(c.tel||'').includes(q));document.getElementById('tb-cl').innerHTML=list.length?list.map(c=>`<tr><td><b>${escapeHtml(c.nom)}</b></td><td>${escapeHtml(c.tel)||'—'}</td><td>${escapeHtml(c.ville)||'—'}</td><td><span class="badge bb">${c.achats||0}</span></td><td class="mono" style="color:var(--green);font-weight:700">${fmt(c.total||0)}</td><td class="mono" style="color:${(c.credit||0)>0?'var(--red)':'var(--text2)'};font-weight:700">${fmt(c.credit||0)}</td><td style="display:flex;gap:3px;"><button class="btn btn-blue btn-xs" onclick="openFicheClient('${c.id}')">👤</button><button class="btn btn-ghost btn-xs" onclick="editClient('${c.id}')">✏️</button><button class="btn btn-red btn-xs" onclick="delClient('${c.id}')">🗑</button></td></tr>`).join(''):`<tr><td colspan="7" class="empty"><div class="ei">👥</div>Aucun client</td></tr>`;}
-function editClient(id){const c=DB.clients.find(x=>x.id===id);document.getElementById('mc-id').value=c.id;document.getElementById('mc-nom').value=c.nom;document.getElementById('mc-tel').value=c.tel||'';document.getElementById('mc-email').value=c.email||'';document.getElementById('mc-ville').value=c.ville||'';openModal('modal-client');}
-function delClient(id){const c=DB.clients.find(x=>x.id===id);if(!c)return;safeDelete(`Client : ${c.nom}`,()=>{DB.clients=DB.clients.filter(x=>x.id!==id);logAction&&logAction('Suppression client',c.nom);save();renderClients();refreshAllSelects();});}
-function openFicheClient(id){const c=DB.clients.find(x=>x.id===id);if(!c)return;document.getElementById('fc-titre').textContent=`👤 ${c.nom}`;const factures=DB.factures.filter(f=>f.clientId===id).reverse();const prefs={};factures.forEach(f=>f.items.forEach(i=>prefs[i.nom]=(prefs[i.nom]||0)+i.qty));const top=Object.entries(prefs).sort((a,b)=>b[1]-a[1]).slice(0,3);document.getElementById('fc-content').innerHTML=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:11px;"><div style="background:var(--surf2);border-radius:7px;padding:9px;font-size:12px;"><div style="font-size:9px;color:var(--text2);margin-bottom:6px;font-weight:700;text-transform:uppercase;">Contact</div><div>📱 ${c.tel||'—'}</div><div>📍 ${c.ville||'—'}</div></div><div style="background:var(--surf2);border-radius:7px;padding:9px;"><div style="font-size:9px;color:var(--text2);margin-bottom:6px;font-weight:700;text-transform:uppercase;">Stats</div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;"><span>Achats</span><span class="badge bb">${c.achats||0}</span></div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;"><span>Total</span><span class="mono" style="color:var(--green);font-weight:700">${fmt(c.total||0)}</span></div><div style="display:flex;justify-content:space-between;font-size:12px;"><span>Crédit</span><span class="mono" style="color:${(c.credit||0)>0?'var(--red)':'var(--text2)'};font-weight:700">${fmt(c.credit||0)}</span></div></div></div>${top.length?`<div style="background:var(--goldf);border:1px solid rgba(240,165,0,.2);border-radius:7px;padding:9px;margin-bottom:9px;"><div style="font-size:9px;color:var(--gold);font-weight:700;margin-bottom:5px;text-transform:uppercase;">⭐ Préférés</div><div style="display:flex;gap:4px;flex-wrap:wrap;">${top.map(([n,q])=>`<span class="badge by">${n} (×${q})</span>`).join('')}</div></div>`:''} ${(c.credit||0)>0?`<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:7px;padding:9px;margin-bottom:9px;"><div style="font-weight:700;color:var(--red);font-size:12px;">⚠️ Crédit: ${fmt(c.credit)}</div><button class="btn btn-green btn-xs" style="margin-top:5px;" onclick="solderCredit('${c.id}')">✅ Solder tout</button><button class="btn btn-gold btn-xs" style="margin-top:5px;margin-left:4px;" onclick="solderPartiel(\'${c.id}\')">💰 Partiel</button></div>`:''}<div class="twrap card"><table><thead><tr><th>#</th><th>Total</th><th>Mode</th><th>Date</th></tr></thead><tbody>${factures.length?factures.map(f=>`<tr><td class="mono" style="color:var(--gold);cursor:pointer;font-size:10px;" onclick="closeModal('modal-fiche-client');openFactDetail('${f.id}')">${f.id}</td><td class="mono" style="color:var(--green);font-weight:700">${fmt(f.total)}</td><td style="font-size:10px;">${f.mode}</td><td style="font-size:10px;">${new Date(f.date).toLocaleDateString('fr-FR')}</td></tr>`).join(''):`<tr><td colspan="4" class="empty">Aucun achat</td></tr>`}</tbody></table></div>`;document.getElementById('fc-wa-btn').onclick=()=>{if(c.tel)window.open(`https://wa.me/${c.tel.replace(/\D/g,'')}?text=Bonjour ${encodeURIComponent(c.nom)} 🙏`,'_blank');else toast('Pas de téléphone','err');};openModal('modal-fiche-client');}
-function solderCredit(id){const c=DB.clients.find(x=>x.id===id);if(!c||!c.credit)return;solderPartiel(id);document.getElementById('sp-montant').value=c.credit;}
+function editClient(id){const c=clientParId(id);document.getElementById('mc-id').value=c.id;document.getElementById('mc-nom').value=c.nom;document.getElementById('mc-tel').value=c.tel||'';document.getElementById('mc-email').value=c.email||'';document.getElementById('mc-ville').value=c.ville||'';openModal('modal-client');}
+function delClient(id){const c=clientParId(id);if(!c)return;safeDelete(`Client : ${c.nom}`,()=>{DB.clients=DB.clients.filter(x=>x.id!==id);logAction&&logAction('Suppression client',c.nom);save();renderClients();refreshAllSelects();});}
+function openFicheClient(id){const c=clientParId(id);if(!c)return;document.getElementById('fc-titre').textContent=`👤 ${c.nom}`;const factures=DB.factures.filter(f=>_factDuClient(f,c)).reverse();const prefs={};factures.forEach(f=>f.items.forEach(i=>prefs[i.nom]=(prefs[i.nom]||0)+i.qty));const top=Object.entries(prefs).sort((a,b)=>b[1]-a[1]).slice(0,3);document.getElementById('fc-content').innerHTML=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:11px;"><div style="background:var(--surf2);border-radius:7px;padding:9px;font-size:12px;"><div style="font-size:9px;color:var(--text2);margin-bottom:6px;font-weight:700;text-transform:uppercase;">Contact</div><div>📱 ${c.tel||'—'}</div><div>📍 ${c.ville||'—'}</div></div><div style="background:var(--surf2);border-radius:7px;padding:9px;"><div style="font-size:9px;color:var(--text2);margin-bottom:6px;font-weight:700;text-transform:uppercase;">Stats</div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;"><span>Achats</span><span class="badge bb">${c.achats||0}</span></div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;"><span>Total</span><span class="mono" style="color:var(--green);font-weight:700">${fmt(c.total||0)}</span></div><div style="display:flex;justify-content:space-between;font-size:12px;"><span>Crédit</span><span class="mono" style="color:${(c.credit||0)>0?'var(--red)':'var(--text2)'};font-weight:700">${fmt(c.credit||0)}</span></div></div></div>${top.length?`<div style="background:var(--goldf);border:1px solid rgba(240,165,0,.2);border-radius:7px;padding:9px;margin-bottom:9px;"><div style="font-size:9px;color:var(--gold);font-weight:700;margin-bottom:5px;text-transform:uppercase;">⭐ Préférés</div><div style="display:flex;gap:4px;flex-wrap:wrap;">${top.map(([n,q])=>`<span class="badge by">${n} (×${q})</span>`).join('')}</div></div>`:''} ${(c.credit||0)>0?`<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:7px;padding:9px;margin-bottom:9px;"><div style="font-weight:700;color:var(--red);font-size:12px;">⚠️ Crédit: ${fmt(c.credit)}</div><button class="btn btn-green btn-xs" style="margin-top:5px;" onclick="solderCredit('${c.id}')">✅ Solder tout</button><button class="btn btn-gold btn-xs" style="margin-top:5px;margin-left:4px;" onclick="solderPartiel(\'${c.id}\')">💰 Partiel</button></div>`:''}<div class="twrap card"><table><thead><tr><th>#</th><th>Total</th><th>Mode</th><th>Date</th></tr></thead><tbody>${factures.length?factures.map(f=>`<tr><td class="mono" style="color:var(--gold);cursor:pointer;font-size:10px;" onclick="closeModal('modal-fiche-client');openFactDetail('${f.id}')">${f.id}</td><td class="mono" style="color:var(--green);font-weight:700">${fmt(f.total)}</td><td style="font-size:10px;">${f.mode}</td><td style="font-size:10px;">${new Date(f.date).toLocaleDateString('fr-FR')}</td></tr>`).join(''):`<tr><td colspan="4" class="empty">Aucun achat</td></tr>`}</tbody></table></div>`;document.getElementById('fc-wa-btn').onclick=()=>{if(c.tel)window.open(`https://wa.me/${c.tel.replace(/\D/g,'')}?text=Bonjour ${encodeURIComponent(c.nom)} 🙏`,'_blank');else toast('Pas de téléphone','err');};openModal('modal-fiche-client');}
+function solderCredit(id){const c=clientParId(id);if(!c||!c.credit)return;solderPartiel(id);document.getElementById('sp-montant').value=c.credit;}
 
 // ══ DASHBOARD ══
 // ══ BLOC PERFORMANCE (CA + bénéfices par période) ══
@@ -8646,6 +8646,90 @@ function renderRapports(){
   },50);
 }
 
+
+// ══ CLIENTS COMMUNS AUX DEUX BOUTIQUES ══
+// Une seule liste (negoce/clients/commun) pour Rahma et Rayane : une fiche et une dette par client.
+// Fusion à 3 voies (cloud / local / dernière version synchronisée) pour que deux boutiques qui
+// modifient des clients en même temps ne s'écrasent pas : les dettes et totaux s'additionnent.
+const CLIENTS_COMMUN='negoce/clients/commun';
+const _CL_NUM=['credit','achats','total'];
+function _telCle(t){const d=String(t||'').replace(/\D/g,'').slice(-9);return d.length>=7?d:'';}
+function clientParId(id){if(!id)return null;const l=DB.clients||[];return l.find(x=>x&&x.id===id)||l.find(x=>x&&Array.isArray(x.idsFusionnes)&&x.idsFusionnes.includes(id))||null;}
+function _factDuClient(f,c){return !!(f&&c&&f.clientId&&(f.clientId===c.id||(Array.isArray(c.idsFusionnes)&&c.idsFusionnes.includes(f.clientId))));}
+function _clBase(){const b=LS('clients_base');return b&&typeof b==='object'?b:{};}
+function _clSetBase(liste){const m={};(liste||[]).forEach(c=>{if(c&&c.id)m[c.id]=c;});SS('clients_base',m);}
+function _eq(a,b){return JSON.stringify(a)===JSON.stringify(b);}
+function _unionRegl(a,b){const m=new Map();[...(a||[]),...(b||[])].forEach(r=>{if(r&&r.id&&!m.has(r.id))m.set(r.id,r);});return [...m.values()];}
+function _fusionClients(cloud,local,base){
+  const C=new Map(),L=new Map();(cloud||[]).forEach(c=>{if(c&&c.id)C.set(c.id,c);});(local||[]).forEach(c=>{if(c&&c.id)L.set(c.id,c);});
+  const ids=[...new Set([...C.keys(),...L.keys()])],out=[];
+  ids.forEach(id=>{
+    const c=C.get(id),l=L.get(id),b=base[id];
+    if(l&&!c){if(!b||!_eq(l,b))out.push(l);return;}           // nouveau ici (ou modifié ici après suppression ailleurs)
+    if(c&&!l){if(!b||!_eq(c,b))out.push(c);return;}           // supprimé ici → on le retire, sauf s'il a changé ailleurs
+    if(!b||_eq(l,b)){out.push(b&&_eq(l,b)?c:(_eq(c,l)?c:l));return;}
+    if(_eq(c,b)){out.push(l);return;}
+    // Modifié des deux côtés : on garde les champs changés ici, et on additionne les variations
+    const r={...c};
+    Object.keys(l).forEach(k=>{if(!_eq(l[k],b[k]))r[k]=l[k];});
+    _CL_NUM.forEach(k=>{if(l[k]!==undefined||c[k]!==undefined)r[k]=(Number(c[k])||0)+((Number(l[k])||0)-(Number(b[k])||0));});
+    if(l.reglements||c.reglements)r.reglements=_unionRegl(c.reglements,l.reglements);
+    out.push(r);
+  });
+  return out;
+}
+// Première mise en commun : B1 + B2 (+ clients locaux pas encore envoyés), doublons du même
+// numéro de téléphone réunis en une fiche (dettes et totaux additionnés).
+function _migrerClients(l1,l2,local){
+  const tous=[];const vus=new Set();
+  [[l1,'B1'],[l2,'B2'],[local,session.boutique||'B1']].forEach(([l,b])=>_versListe(l).forEach(c=>{if(c&&c.id&&!vus.has(c.id)){vus.add(c.id);tous.push({...c,boutique:c.boutique||b});}}));
+  const parTel=new Map(),out=[];
+  tous.forEach(c=>{
+    const k=_telCle(c.tel);
+    const g=k?parTel.get(k):null;
+    if(!g){out.push(c);if(k)parTel.set(k,c);return;}
+    _CL_NUM.forEach(f=>{g[f]=(Number(g[f])||0)+(Number(c[f])||0);});
+    g.reglements=_unionRegl(g.reglements,c.reglements);
+    g.idsFusionnes=[...new Set([...(g.idsFusionnes||[]),c.id,...(c.idsFusionnes||[])])];
+    ['email','ville'].forEach(f=>{if(!g[f]&&c[f])g[f]=c[f];});
+    if(g.boutique!==c.boutique)g.boutiques=[...new Set([g.boutique,c.boutique,...(g.boutiques||[])])];
+  });
+  return out;
+}
+async function chargerClientsCommuns(){
+  const snap=await fbDB.ref(CLIENTS_COMMUN).once('value');
+  let cloud=snap.val();
+  if(cloud===null||cloud===undefined){
+    const [s1,s2]=await Promise.all([fbDB.ref('negoce/clients/B1').once('value'),fbDB.ref('negoce/clients/B2').once('value')]);
+    const migres=_migrerClients(s1.val(),s2.val(),DB.clients);
+    await fbDB.ref(CLIENTS_COMMUN).set(sansUndefined(migres));
+    DB.clients=migres;_clSetBase(migres);SS('clients_commun_ok',1);
+    const nbF=migres.filter(c=>c.idsFusionnes).length;
+    try{logAction('Clients communs','Rahma + Rayane réunis : '+migres.length+' client(s)'+(nbF?', '+nbF+' doublon(s) fusionné(s)':''));}catch(e){}
+    toast('👥 Clients des deux boutiques réunis : '+migres.length+(nbF?' ('+nbF+' doublon(s) fusionné(s))':''),'ok');
+    return;
+  }
+  cloud=_versListe(cloud);
+  if(!LS('clients_commun_ok')){
+    // Premier passage sur cet appareil : le cloud fait foi ; on garde seulement les clients
+    // créés ici et jamais envoyés.
+    const connus=new Set();cloud.forEach(c=>{connus.add(c.id);(c.idsFusionnes||[]).forEach(i=>connus.add(i));});
+    const nouveaux=(DB.clients||[]).filter(c=>c&&c.id&&!connus.has(c.id)).map(c=>({...c,boutique:c.boutique||session.boutique}));
+    DB.clients=[...cloud,...nouveaux];_clSetBase(cloud);SS('clients_commun_ok',1);
+    return;
+  }
+  DB.clients=_fusionClients(cloud,DB.clients,_clBase());_clSetBase(cloud);
+}
+async function envoyerClientsCommuns(){
+  if(!LS('clients_commun_ok')){await chargerClientsCommuns();if(!LS('clients_commun_ok'))return;}
+  const snap=await fbDB.ref(CLIENTS_COMMUN).once('value');
+  const cloud=_versListe(snap.val());
+  const fus=_fusionClients(cloud,DB.clients,_clBase());
+  await fbDB.ref(CLIENTS_COMMUN).set(sansUndefined(fus));
+  _clSetBase(fus);
+  if(!_eq(fus,DB.clients)){DB.clients=fus;fbLoading=true;try{if(window._origSave)window._origSave();else save();}finally{fbLoading=false;}}
+}
+
 // ══ CRÉANCES — mêmes chiffres partout (les deux boutiques) ══
 // Les clients sont enregistrés par boutique. Pour que l'accueil, la trésorerie, la page Créances
 // et le rapport donnent le même total, on additionne toujours les créances des deux boutiques
@@ -8653,6 +8737,7 @@ function renderRapports(){
 let _creAutre={b:null,liste:[],t:0},_creChargement=null;
 function _autreBoutique(){return session.boutique==='B2'?'B1':'B2';}
 function chargerCreancesAutre(force){
+  return Promise.resolve(false); // clients communs : tout est déjà dans DB.clients
   const b=_autreBoutique();
   if(!fbDB||!fbConnected)return Promise.resolve(false);
   if(!force&&_creAutre.b===b&&Date.now()-_creAutre.t<60000)return Promise.resolve(false);
@@ -8666,13 +8751,11 @@ function chargerCreancesAutre(force){
   return _creChargement;
 }
 function creancesToutes(){
-  const b=session.boutique||'B1',a=_autreBoutique();
-  if(_creAutre.b!==a){const m=LS('creances_autre');if(m&&m.b===a)_creAutre=m;}
-  const ici=(DB.clients||[]).filter(c=>(Number(c.credit)||0)>0).map(c=>({...c,_b:b}));
-  const la=(_creAutre.b===a?_creAutre.liste:[]).filter(c=>(Number(c.credit)||0)>0).map(c=>({...c,_b:a}));
+  // Clients communs : une seule liste. La boutique affichée est celle où le client a été enregistré.
+  const liste=(DB.clients||[]).filter(c=>c&&(Number(c.credit)||0)>0).map(c=>({...c,_b:c.boutique==='B2'?'B2':'B1'}));
   const tot=l=>l.reduce((s,c)=>s+(Number(c.credit)||0),0);
-  const par={};par[b]={total:tot(ici),nb:ici.length};par[a]={total:tot(la),nb:la.length};
-  return {liste:[...ici,...la],total:tot(ici)+tot(la),nb:ici.length+la.length,par,ok:_creAutre.b===a};
+  const par={};['B1','B2'].forEach(x=>{const l=liste.filter(c=>c._b===x);par[x]={total:tot(l),nb:l.length};});
+  return {liste,total:tot(liste),nb:liste.length,par,ok:true};
 }
 function _texteCreancesParBoutique(cr){return ['B1','B2'].map(x=>getBName(x)+' : '+fmt(cr.par[x]?.total||0)).join(' · ');}
 // Rafraîchit l'écran ouvert quand les créances de l'autre boutique arrivent
@@ -8695,12 +8778,12 @@ function renderCreances(){
   set('cr-total',fmt(total));set('cr-nb',debiteurs.length);set('cr-max',fmt(maxCr));
   {const k=document.getElementById('cr-total');if(k){let sub=document.getElementById('cr-total-par');if(!sub){sub=document.createElement('div');sub.id='cr-total-par';sub.className='ksub';sub.style.cssText='font-size:10px;color:var(--text2);margin-top:3px;';k.parentNode.appendChild(sub);}sub.textContent=_texteCreancesParBoutique(cr)+(cr.ok?'':' (connexion…)');}}
   // Count soldées (clients with credit=0 who had credit factures)
-  const soldees=DB.clients.filter(c=>(c.credit||0)===0&&DB.factures.some(f=>f.clientId===c.id&&f.mode==='credit')).length;
+  const soldees=DB.clients.filter(c=>(c.credit||0)===0&&DB.factures.some(f=>_factDuClient(f,c)&&f.mode==='credit')).length;
   set('cr-soldees',soldees);
   // Table
   const sorted=[...debiteurs].sort((a,b)=>(b.credit||0)-(a.credit||0));
   document.getElementById('tb-creances').innerHTML=sorted.length?sorted.map(c=>{
-    const facts=DB.factures.filter(f=>f.clientId===c.id&&f.mode==='credit');
+    const facts=DB.factures.filter(f=>_factDuClient(f,c)&&f.mode==='credit');
     const lastFact=facts.length?facts.reduce((a,b)=>a.date>b.date?a:b):null;
     const pct=total>0?Math.round((c.credit/total)*100):0;
     return`<tr>
@@ -8709,7 +8792,7 @@ function renderCreances(){
       <td class="mono" style="color:var(--red);font-weight:700;">${fmt(c.credit)}</td>
       <td style="text-align:center;"><span class="badge br">${facts.length}</span></td>
       <td style="font-size:10px;color:var(--text2);">${lastFact?new Date(lastFact.date).toLocaleDateString('fr-FR'):'—'}</td>
-      <td style="display:flex;gap:3px;flex-wrap:wrap;">${c._b===session.boutique?`
+      <td style="display:flex;gap:3px;flex-wrap:wrap;">${true?`
         <button class="btn btn-green btn-xs" onclick="solderCredit('${c.id}')">✅ Solder</button>
         <button class="btn btn-blue btn-xs" onclick="solderPartiel('${c.id}')">💳 Partiel</button>
         ${c.tel?`<button class="wabtn" style="padding:2px 5px;font-size:10px;" onclick="relancerClient('${c.id}')">📲</button>`:''}`:`<span style="font-size:10px;color:var(--text2);">À encaisser à ${escapeHtml(getBName(c._b))}</span>`}
@@ -8722,7 +8805,7 @@ function renderCreances(){
   if(listeEl){
     listeEl.innerHTML=factsCr.length?`<div style="font-size:10px;font-weight:700;color:var(--text2);margin-bottom:5px;">Factures crédit dans la période (${factsCr.length})</div>`+
     factsCr.map(f=>{
-      const cl=f.clientId?DB.clients.find(c=>c.id===f.clientId):null;
+      const cl=f.clientId?clientParId(f.clientId):null;
       const peutSolder=cl&&(cl.credit||0)>0;
       return`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:11px;flex-wrap:wrap;gap:4px;">
       <span class="mono" style="color:var(--gold);cursor:pointer;" onclick="openFactDetail('${f.id}')">${f.id}</span>
@@ -8743,7 +8826,7 @@ function renderCreances(){
 }
 
 function solderPartiel(id){
-  const c=DB.clients.find(x=>x.id===id);if(!c||!c.credit)return;
+  const c=clientParId(id);if(!c||!c.credit)return;
   document.getElementById('sp-cl-id').value=id;
   document.getElementById('sp-cl-nom').textContent=c.nom;
   document.getElementById('sp-cl-credit').textContent=fmt(c.credit);
@@ -8755,7 +8838,7 @@ function solderPartiel(id){
 }
 function confirmSolderPartiel(){
   const id=document.getElementById('sp-cl-id').value;
-  const c=DB.clients.find(x=>x.id===id);if(!c)return;
+  const c=clientParId(id);if(!c)return;
   const montant=parseFloat(document.getElementById('sp-montant').value);
   if(isNaN(montant)||montant<=0){soundErr();toast('Montant invalide','err');return;}
   if(montant>c.credit){soundErr();toast('Montant supérieur à la créance','err');return;}
@@ -8773,7 +8856,7 @@ function confirmSolderPartiel(){
 }
 
 function relancerClient(id){
-  const c=DB.clients.find(x=>x.id===id);if(!c||!c.tel)return;
+  const c=clientParId(id);if(!c||!c.tel)return;
   const msgTemplate=document.getElementById('cr-msg-relance')?.value||'Bonjour {NOM}, créance de {MONTANT} FCFA en attente.';
   const msg=msgTemplate.replace('{NOM}',c.nom).replace('{MONTANT}',_fmtBase(c.credit));
   window.open(`https://wa.me/${c.tel.replace(/\D/g,'')}?text=${encodeURIComponent(msg)}`,'_blank');
@@ -8790,7 +8873,7 @@ function relanceTous(){
 function exportCreancesCSV(){
   const header='Client,Telephone,Ville,Créance,Nb Factures Crédit';
   const rows=DB.clients.filter(c=>(c.credit||0)>0).sort((a,b)=>(b.credit||0)-(a.credit||0))
-    .map(c=>{const facts=DB.factures.filter(f=>f.clientId===c.id&&f.mode==='credit');return`${c.nom},${c.tel||''},${c.ville||''},${c.credit||0},${facts.length}`;});
+    .map(c=>{const facts=DB.factures.filter(f=>_factDuClient(f,c)&&f.mode==='credit');return`${c.nom},${c.tel||''},${c.ville||''},${c.credit||0},${facts.length}`;});
   const csv=header+'\n'+rows.join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`Creances_${today()}.csv`;a.click();toast('Créances exportées ✅','ok');
 }
@@ -8899,7 +8982,7 @@ async function iaCreerFacture(){
   const prods=DB.produits.map(p=>`${p.nom}(id:${p.id},prix:${p.prix},achat:${p.achat},unite:${p.unite},stock:${session.boutique==='B1'?p.s1:p.s2})`).join('|');
   const clients=DB.clients.map(c=>`${c.nom}(id:${c.id})`).join('|');
   await callIA(`Produits: ${prods}. Clients: ${clients}. Modes: especes,wave,orange,mobile,carte,credit.\nCommande: "${input}"\nJSON UNIQUEMENT: {"items":[{"id":"P001","nom":"nom","prix":0,"qty":1,"unite":"pièce","achat":0}],"clientId":null,"mode":"especes","remise":0,"commentaire":"..."}`,
-    txt=>{try{const d=JSON.parse(txt.replace(/```json|```/g,'').trim());nfLignes=d.items||[];openNouvelleFacture();setTimeout(()=>{if(d.clientId){document.getElementById('nf-cl-id').value=d.clientId;const c=DB.clients.find(x=>x.id===d.clientId);if(c){document.getElementById('nf-cl-srch').value=c.nom;selectNFClient(d.clientId,c.nom);}}if(d.mode){const np=document.getElementById('nf-pay');if(np)np.value=d.mode;}const nr=document.getElementById('nf-remise');if(nr)nr.value=d.remise||0;nfRenderLignes();nfCalcTotal();},150);iaResult('ia-fac-result',`✅ ${d.commentaire||'Facture préparée !'}`);}catch(e){iaError('ia-fac-result','Format invalide. Réessayez.');}},
+    txt=>{try{const d=JSON.parse(txt.replace(/```json|```/g,'').trim());nfLignes=d.items||[];openNouvelleFacture();setTimeout(()=>{if(d.clientId){document.getElementById('nf-cl-id').value=d.clientId;const c=clientParId(d.clientId);if(c){document.getElementById('nf-cl-srch').value=c.nom;selectNFClient(d.clientId,c.nom);}}if(d.mode){const np=document.getElementById('nf-pay');if(np)np.value=d.mode;}const nr=document.getElementById('nf-remise');if(nr)nr.value=d.remise||0;nfRenderLignes();nfCalcTotal();},150);iaResult('ia-fac-result',`✅ ${d.commentaire||'Facture préparée !'}`);}catch(e){iaError('ia-fac-result','Format invalide. Réessayez.');}},
     e=>iaError('ia-fac-result',e)
   );
 }
@@ -10512,7 +10595,7 @@ function dicterVente(){
 function _facturesDuClient(c){
   if(!c)return [];
   const n=_norm(c.nom);
-  return (DB.factures||[]).filter(f=>f&&(f.clientId===c.id||(!f.clientId&&f.client&&_norm(f.client)===n)));
+  return (DB.factures||[]).filter(f=>f&&(_factDuClient(f,c)||(!f.clientId&&f.client&&_norm(f.client)===n)));
 }
 function profilClient(c){
   const facts=_facturesDuClient(c).sort((a,b)=>new Date(b.date)-new Date(a.date));
@@ -10862,8 +10945,8 @@ async function construireRapport(jour){
   try{
     let listes=[DB.clients||[]];
     if(fbDB&&fbConnected){
-      const [c1,c2]=await Promise.all([fbDB.ref('negoce/clients/B1').once('value'),fbDB.ref('negoce/clients/B2').once('value')]);
-      listes=[_versListe(c1.val()),_versListe(c2.val())];
+      const cc=await fbDB.ref(CLIENTS_COMMUN).once('value');
+      if(cc.val())listes=[_versListe(cc.val())];
     }
     listes.forEach(l=>l.forEach(c=>{if(c&&(Number(c.credit)||0)>0){dettes+=Number(c.credit);nbDebiteurs++;}}));
   }catch(e){}
@@ -11175,7 +11258,7 @@ function enregistrerBrouillon(){
   const r=parseFloat(document.getElementById('p-rem')?.value)||0;
   const total=sub*(1-r/100);
   const cid=document.getElementById('pos-cl-id')?.value||'';
-  const client=DB.clients.find(c=>c.id===cid);
+  const client=clientParId(cid);
   const b={
     id:'BR'+Date.now().toString(36).toUpperCase().slice(-6),
     boutique:session.boutique,caisse:session.caisse,
@@ -11254,7 +11337,7 @@ function validerBrouillon(id){
 
   DB.factures.push(fac);
   DB.brouillons=DB.brouillons.filter(x=>x.id!==id);
-  const client=DB.clients.find(c=>c.id===b.clientId);
+  const client=clientParId(b.clientId);
   if(client){client.achats=(client.achats||0)+1;client.total=(client.total||0)+b.total;
     if(mode==='credit')client.credit=(client.credit||0)+b.total;}
   save();
@@ -11736,9 +11819,9 @@ function pushToFirebase(){
       }catch(e){console.error('Backfill stock_qty:',e);}
 
       // 3. Clients séparés par boutique
-      const sigClients=boutique+'|'+_empreinteListe(DB.clients||[]);
+      const sigClients='commun|'+_empreinteListe(DB.clients||[]);
       if(sigClients!==window._sigClientsEnvoye)try{
-        await fbDB.ref(`negoce/clients/${boutique}`).set(sansUndefined(DB.clients||[]));
+        await envoyerClientsCommuns();
         window._sigClientsEnvoye=sigClients;
       }catch(e){console.error('Push clients:',e);erreursSync.push('clients');}
 
@@ -11782,8 +11865,7 @@ async function pullFromFirebase(){
     const autreBoutique=boutique==='B1'?'B2':'B1';
 
     // 4. Clients de la boutique courante
-    const clientsSnap=await fbDB.ref(`negoce/clients/${boutique}`).once('value');
-    const clientsCloud=clientsSnap.val()||null;
+    // (clients : liste commune aux deux boutiques, chargée plus bas)
 
     // 5. Toutes les factures — nœud commun (prioritaire) + fallback par utilisateur
     let allFactures=[];
@@ -11886,7 +11968,7 @@ async function pullFromFirebase(){
     }catch(e){console.error('Lecture stock_qty:',e);}
 
     // Appliquer clients de la boutique
-    if(clientsCloud&&Array.isArray(clientsCloud))DB.clients=clientsCloud;
+    try{await chargerClientsCommuns();}catch(e){console.error('Clients communs:',e);}
 
     // Récupérer les anciennes factures depuis monnegoce (migration)
     // Migration anciennes factures depuis monnegoce (sans doublons, définitive)
@@ -12173,10 +12255,14 @@ function startRealtimeSync(){
   });
 
   // Écouter clients de la boutique courante
-  fbDB.ref(`negoce/clients/${boutique}`).on('value',snap=>{
-    if(fbSyncing)return;
-    const data=snap.val();
-    if(data&&Array.isArray(data)){fbLoading=true;DB.clients=data;if(window._origSave)window._origSave();else save();fbLoading=false;}
+  fbDB.ref(CLIENTS_COMMUN).on('value',snap=>{
+    if(fbSyncing||!LS('clients_commun_ok'))return;
+    const v=snap.val();if(v===null||v===undefined)return;
+    const cloud=_versListe(v);
+    const fus=_fusionClients(cloud,DB.clients,_clBase());_clSetBase(cloud);
+    if(_eq(fus,DB.clients))return;
+    fbLoading=true;DB.clients=fus;if(window._origSave)window._origSave();else save();fbLoading=false;
+    try{const sec=document.querySelector('.sec.active')?.id;if(sec==='sec-clients')renderClients();else if(sec==='sec-creances')renderCreances();}catch(e){}
   });
 
   // Écouter toutes les factures — nœud commun (mis à jour à chaque vente)
