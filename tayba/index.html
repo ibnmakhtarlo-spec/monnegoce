@@ -1141,7 +1141,9 @@ canvas.chart-canvas{display:block;width:100%!important;}
     <div style="display:flex;gap:6px;margin-bottom:11px;">
       <input class="srch" style="flex:1" placeholder="🔍 Nom, téléphone..." id="srch-cl" oninput="renderClients()">
       <button class="btn btn-gold btn-sm" onclick="openModal('modal-client')">+ Ajouter</button>
+      <button class="btn btn-ghost btn-sm" onclick="retrouverClient()" title="Chercher un client partout (anciennes listes, factures, journal)">🔎 Retrouver</button>
     </div>
+    <div id="cl-retrouver" style="display:none;margin-bottom:11px;"></div>
     <div class="card"><div class="twrap">
       <table><thead><tr><th>Nom</th><th>Téléphone</th><th>Ville</th><th>Achats</th><th>Total</th><th>Crédit dû</th><th>Actions</th></tr></thead>
       <tbody id="tb-cl"></tbody></table>
@@ -4514,9 +4516,10 @@ function nav(page){
 function filterPOSClient(q){
   const drop=document.getElementById('pos-cl-drop');
   if(!q.trim()){drop.style.display='none';return;}
-  const list=DB.clients.filter(c=>c.nom.toLowerCase().includes(q.toLowerCase())||(c.tel||'').includes(q));
-  drop.innerHTML=list.map(c=>`<div class="client-drop-item" onmousedown="selectPOSClient('${c.id}','${c.nom}')">${c.nom} ${c.tel?`<span style="color:var(--text2);font-size:10px;">• ${c.tel}</span>`:''}</div>`).join('')
-    +`<div class="client-drop-item" style="color:var(--gold);" onmousedown="openModal('modal-client')">+ Créer "${q}"</div>`;
+  const list=DB.clients.filter(c=>c&&_clientCorrespond(c,q)).slice(0,60);
+  // Nom passé par l'identifiant : un nom avec apostrophe (N'diaye) cassait le clic
+  drop.innerHTML=list.map(c=>`<div class="client-drop-item" onmousedown="selectPOSClient('${escapeHtml(c.id)}',clientParId('${escapeHtml(c.id)}')?.nom||'')">${escapeHtml(c.nom)} ${c.tel?`<span style="color:var(--text2);font-size:10px;">• ${escapeHtml(c.tel)}</span>`:''}</div>`).join('')
+    +`<div class="client-drop-item" style="color:var(--gold);" onmousedown="openModal('modal-client');setTimeout(()=>{const e=document.getElementById('mc-nom');if(e&&!e.value)e.value=document.getElementById('pos-cl-srch').value.trim();},50)">+ Créer "${escapeHtml(q)}"</div>`;
   drop.style.display=list.length||q?'block':'none';
 }
 function selectPOSClient(id,nom){
@@ -7847,7 +7850,7 @@ function saveClient(){const nom=document.getElementById('mc-nom').value.trim();i
    const _memeNom=_autres.find(x=>x.nom&&_norm(x.nom)===_norm(nom));
    if(_memeNom&&!confirm('⚠️ Un client nommé « '+_memeNom.nom+' »'+(_memeNom.tel?' ('+_memeNom.tel+')':'')+' est déjà enregistré.\n\nOK = enregistrer quand même (autre personne du même nom)\nAnnuler = ne rien créer'))return;}
   const c={id:eid||('CL'+Date.now().toString(36).toUpperCase().slice(-5)),boutique:ex?.boutique||session.boutique,nom,tel:document.getElementById('mc-tel').value,email:document.getElementById('mc-email').value,ville:document.getElementById('mc-ville').value,achats:ex?.achats||0,total:ex?.total||0,credit:ex?.credit||0};if(eid){const i=DB.clients.findIndex(x=>x.id===eid);DB.clients[i]=Object.assign({},DB.clients[i],c);}else DB.clients.push(c);save();closeModal('modal-client');renderClients();refreshAllSelects();document.getElementById('mc-id').value='';['mc-nom','mc-tel','mc-email','mc-ville'].forEach(i=>document.getElementById(i).value='');toast('Client enregistré ✅','ok');}
-function renderClients(){const q=(document.getElementById('srch-cl')?.value||'').toLowerCase();const list=DB.clients.filter(c=>!q||c.nom.toLowerCase().includes(q)||(c.tel||'').includes(q));document.getElementById('tb-cl').innerHTML=list.length?list.map(c=>`<tr><td><b>${escapeHtml(c.nom)}</b></td><td>${escapeHtml(c.tel)||'—'}</td><td>${escapeHtml(c.ville)||'—'}</td><td><span class="badge bb">${c.achats||0}</span></td><td class="mono" style="color:var(--green);font-weight:700">${fmt(c.total||0)}</td><td class="mono" style="color:${(c.credit||0)>0?'var(--red)':'var(--text2)'};font-weight:700">${fmt(c.credit||0)}</td><td style="display:flex;gap:3px;"><button class="btn btn-blue btn-xs" onclick="openFicheClient('${c.id}')">👤</button><button class="btn btn-ghost btn-xs" onclick="editClient('${c.id}')">✏️</button><button class="btn btn-red btn-xs" onclick="delClient('${c.id}')">🗑</button></td></tr>`).join(''):`<tr><td colspan="7" class="empty"><div class="ei">👥</div>Aucun client</td></tr>`;}
+function renderClients(){const q=(document.getElementById('srch-cl')?.value||'');const list=DB.clients.filter(c=>c&&_clientCorrespond(c,q));document.getElementById('tb-cl').innerHTML=list.length?list.map(c=>`<tr><td><b>${escapeHtml(c.nom)}</b></td><td>${escapeHtml(c.tel)||'—'}</td><td>${escapeHtml(c.ville)||'—'}</td><td><span class="badge bb">${c.achats||0}</span></td><td class="mono" style="color:var(--green);font-weight:700">${fmt(c.total||0)}</td><td class="mono" style="color:${(c.credit||0)>0?'var(--red)':'var(--text2)'};font-weight:700">${fmt(c.credit||0)}</td><td style="display:flex;gap:3px;"><button class="btn btn-blue btn-xs" onclick="openFicheClient('${c.id}')">👤</button><button class="btn btn-ghost btn-xs" onclick="editClient('${c.id}')">✏️</button><button class="btn btn-red btn-xs" onclick="delClient('${c.id}')">🗑</button></td></tr>`).join(''):`<tr><td colspan="7" class="empty"><div class="ei">👥</div>Aucun client</td></tr>`;}
 function editClient(id){const c=clientParId(id);document.getElementById('mc-id').value=c.id;document.getElementById('mc-nom').value=c.nom;document.getElementById('mc-tel').value=c.tel||'';document.getElementById('mc-email').value=c.email||'';document.getElementById('mc-ville').value=c.ville||'';openModal('modal-client');}
 function delClient(id){const c=clientParId(id);if(!c)return;safeDelete(`Client : ${c.nom}`,()=>{DB.clients=DB.clients.filter(x=>x.id!==id);logAction&&logAction('Suppression client',c.nom);save();renderClients();refreshAllSelects();});}
 function openFicheClient(id){const c=clientParId(id);if(!c)return;document.getElementById('fc-titre').textContent=`👤 ${c.nom}`;const factures=DB.factures.filter(f=>_factDuClient(f,c)).reverse();const prefs={};factures.forEach(f=>f.items.forEach(i=>prefs[i.nom]=(prefs[i.nom]||0)+i.qty));const top=Object.entries(prefs).sort((a,b)=>b[1]-a[1]).slice(0,3);document.getElementById('fc-content').innerHTML=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:11px;"><div style="background:var(--surf2);border-radius:7px;padding:9px;font-size:12px;"><div style="font-size:9px;color:var(--text2);margin-bottom:6px;font-weight:700;text-transform:uppercase;">Contact</div><div>📱 ${c.tel||'—'}</div><div>📍 ${c.ville||'—'}</div></div><div style="background:var(--surf2);border-radius:7px;padding:9px;"><div style="font-size:9px;color:var(--text2);margin-bottom:6px;font-weight:700;text-transform:uppercase;">Stats</div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;"><span>Achats</span><span class="badge bb">${c.achats||0}</span></div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;"><span>Total</span><span class="mono" style="color:var(--green);font-weight:700">${fmt(c.total||0)}</span></div><div style="display:flex;justify-content:space-between;font-size:12px;"><span>Crédit</span><span class="mono" style="color:${(c.credit||0)>0?'var(--red)':'var(--text2)'};font-weight:700">${fmt(c.credit||0)}</span></div></div></div>${top.length?`<div style="background:var(--goldf);border:1px solid rgba(240,165,0,.2);border-radius:7px;padding:9px;margin-bottom:9px;"><div style="font-size:9px;color:var(--gold);font-weight:700;margin-bottom:5px;text-transform:uppercase;">⭐ Préférés</div><div style="display:flex;gap:4px;flex-wrap:wrap;">${top.map(([n,q])=>`<span class="badge by">${n} (×${q})</span>`).join('')}</div></div>`:''} ${(c.credit||0)>0?`<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:7px;padding:9px;margin-bottom:9px;"><div style="font-weight:700;color:var(--red);font-size:12px;">⚠️ Crédit: ${fmt(c.credit)}</div><button class="btn btn-green btn-xs" style="margin-top:5px;" onclick="solderCredit('${c.id}')">✅ Solder tout</button><button class="btn btn-gold btn-xs" style="margin-top:5px;margin-left:4px;" onclick="solderPartiel(\'${c.id}\')">💰 Partiel</button></div>`:''}<div class="twrap card"><table><thead><tr><th>#</th><th>Total</th><th>Mode</th><th>Date</th></tr></thead><tbody>${factures.length?factures.map(f=>`<tr><td class="mono" style="color:var(--gold);cursor:pointer;font-size:10px;" onclick="closeModal('modal-fiche-client');openFactDetail('${f.id}')">${f.id}</td><td class="mono" style="color:var(--green);font-weight:700">${fmt(f.total)}</td><td style="font-size:10px;">${f.mode}</td><td style="font-size:10px;">${new Date(f.date).toLocaleDateString('fr-FR')}</td></tr>`).join(''):`<tr><td colspan="4" class="empty">Aucun achat</td></tr>`}</tbody></table></div>`;document.getElementById('fc-wa-btn').onclick=()=>{if(c.tel)window.open(`https://wa.me/${c.tel.replace(/\D/g,'')}?text=Bonjour ${encodeURIComponent(c.nom)} 🙏`,'_blank');else toast('Pas de téléphone','err');};openModal('modal-fiche-client');}
@@ -8644,6 +8647,66 @@ function renderRapports(){
   },50);
 }
 
+
+
+// Recherche client : sans tenir compte des accents, majuscules, espaces doubles ; tous les mots
+function _clientCorrespond(c,q){
+  q=String(q||'').trim();if(!q)return true;
+  const tq=q.replace(/\D/g,'');
+  if(tq.length>=3&&String(c.tel||'').replace(/\D/g,'').includes(tq))return true;
+  const n=_norm(c.nom),mots=_norm(q).split(' ').filter(Boolean);
+  return mots.length>0&&mots.every(m=>n.includes(m));
+}
+// 🔎 Retrouver un client partout : liste commune, anciennes listes par boutique (appareils pas
+// à jour), factures, journal des suppressions. Permet de remettre une fiche manquante.
+let _clTrouves=[];
+async function retrouverClient(){
+  const q=(document.getElementById('srch-cl')?.value||'').trim()||prompt('Nom ou téléphone du client à retrouver :','');
+  const box=document.getElementById('cl-retrouver');
+  if(!q||!box)return;
+  box.style.display='block';box.innerHTML='<div class="card" style="padding:10px;">🔎 Recherche de « '+escapeHtml(q)+' »…</div>';
+  const ici=new Set();(DB.clients||[]).forEach(c=>{if(c){ici.add(c.id);(c.idsFusionnes||[]).forEach(i=>ici.add(i));}});
+  const lignes=[];_clTrouves=[];
+  (DB.clients||[]).filter(c=>c&&_clientCorrespond(c,q)).forEach(c=>lignes.push('✅ <b>'+escapeHtml(c.nom)+'</b> '+escapeHtml(c.tel||'')+' — dans la liste'+(c.credit?' · dette '+fmt(c.credit):'')));
+  if(fbDB&&fbConnected){
+    try{
+      for(const b of ['B1','B2']){
+        const l=_versListe((await fbDB.ref('negoce/clients/'+b).once('value')).val());
+        l.filter(c=>c&&c.id&&!ici.has(c.id)&&_clientCorrespond(c,q)).forEach(c=>{
+          const telK=_telCle(c.tel);const deja=telK&&(DB.clients||[]).find(x=>x&&_telCle(x.tel)===telK);
+          if(deja)return;
+          _clTrouves.push({...c,boutique:c.boutique||b});
+          lignes.push('⚠️ <b>'+escapeHtml(c.nom)+'</b> '+escapeHtml(c.tel||'')+' — trouvé dans l\'ancienne liste de '+escapeHtml(getBName(b))+(c.credit?' · dette '+fmt(c.credit):'')+' <button class="btn btn-gold btn-xs" onclick="remettreClient('+(_clTrouves.length-1)+')">➕ Remettre dans la liste</button>');
+          ici.add(c.id);
+        });
+      }
+    }catch(e){lignes.push('❌ Lecture du cloud impossible : '+escapeHtml(e.message||String(e)));}
+    try{
+      const lg=(await fbDB.ref('negoce/logs').once('value')).val()||{};
+      Object.values(lg).forEach(u=>_versListe(u&&u.logs).forEach(x=>{
+        if(x&&/suppression client/i.test(x.action||'')&&_clientCorrespond({nom:x.details||''},q))
+          lignes.push('🗑 Supprimé le '+escapeHtml(new Date(x.date).toLocaleString('fr-FR'))+' par <b>'+escapeHtml(x.user||'?')+'</b> ('+escapeHtml(x.details||'')+')');
+      }));
+    }catch(e){}
+  }else lignes.push('📴 Hors ligne : recherche limitée à cet appareil.');
+  const facts=(DB.factures||[]).filter(f=>f&&f.client&&_clientCorrespond({nom:f.client},q));
+  if(facts.length){
+    const sansFiche=facts.filter(f=>!f.clientId||!clientParId(f.clientId));
+    const credit=facts.filter(f=>f.mode==='credit').reduce((s,f)=>s+(Number(f.total)||0),0);
+    lignes.push('🧾 '+facts.length+' facture(s) au nom de « '+escapeHtml(facts[0].client)+' »'+(credit?' (dont '+fmt(credit)+' à crédit)':'')+(sansFiche.length?' — '+sansFiche.length+' sans fiche client':''));
+  }
+  if(!lignes.length)lignes.push('Aucun client, aucune facture et aucune suppression trouvés pour « '+escapeHtml(q)+' ». Essayez une autre orthographe ou son numéro.');
+  box.innerHTML='<div class="card" style="padding:10px;line-height:1.9;font-size:12px;"><div style="display:flex;justify-content:space-between;"><b>🔎 Résultat pour « '+escapeHtml(q)+' »</b><button class="btn btn-ghost btn-xs" onclick="document.getElementById(\'cl-retrouver\').style.display=\'none\'">✕</button></div>'+lignes.map(x=>'<div>'+x+'</div>').join('')+'</div>';
+}
+function remettreClient(i){
+  const c=_clTrouves[i];if(!c)return;
+  if(clientParId(c.id)){toast('Déjà dans la liste','info');return;}
+  DB.clients.push({...c});
+  try{logAction('Client remis',c.nom+(c.credit?' (dette '+fmt(c.credit)+')':''));}catch(e){}
+  save();renderClients();try{refreshAllSelects();}catch(e){}
+  toast('✅ '+c.nom+' remis dans la liste des clients','ok');
+  retrouverClient();
+}
 
 // ══ CLIENTS COMMUNS AUX DEUX BOUTIQUES ══
 // Une seule liste (negoce/clients/commun) pour Rahma et Rayane : une fiche et une dette par client.
