@@ -1509,6 +1509,7 @@ canvas.chart-canvas{display:block;width:100%!important;}
         </div>
       </div>
       <div class="col">
+        <div id="b3-activer" style="display:none;width:100%;margin-bottom:10px;"><button class="btn btn-gold" onclick="if(!creerBoutique3())toast('Al Amana Telecom existe déjà','info');loadSettings();_majEntetesBoutiques();this.parentNode.style.display='none'">🏢 Créer la boutique Al Amana Telecom</button></div>
         <div class="setting-card"><h4>🏬 Boutique 2</h4>
           <div class="fg"><label>Nom</label><input id="set-b2-nom"></div>
           <div class="fg"><label>Adresse</label><input id="set-b2-adr"></div>
@@ -2852,6 +2853,7 @@ function _mpStockLabels(){
 // Cellules de stock, une par boutique (la colonne B3 n'existe que si la boutique 3 est créée)
 function _tdStocks(p,seuil,style,coul){return BTQS().map(b=>{const v=sB(p,b);return '<td style="'+(style||'')+'color:'+(v<=seuil?'var(--red)':(coul||'inherit'))+'">'+v+'</td>';}).join('');}
 function _majEntetesBoutiques(){try{_ajouterOptionsB3();}catch(e){}
+  {const a=document.getElementById('b3-activer');if(a)a.style.display=(!BTQS().includes('B3')&&ESPACE==='negoce'&&session.user?.role==='admin')?'':'none';}
   BTQS().forEach((b,i)=>{const t=document.getElementById('vj-tab-'+b.toLowerCase());if(t)t.textContent=['🏪','🏬','🏢'][i]+' '+nomCourtB(b);});
   document.querySelectorAll('.col-b3').forEach(e=>e.style.display=BTQS().includes('B3')?'':'none');
   BTQS().forEach(b=>document.querySelectorAll('.th-'+b.toLowerCase()).forEach(e=>{const t=e.textContent.startsWith('Stock')?'Stock '+nomCourtB(b):nomCourtB(b);if(e.textContent!==t)e.textContent=t;}));
@@ -4064,10 +4066,11 @@ function startApp(){
     onFbAuthReady(()=>setTimeout(()=>{try{diffuserAlertesSecuriteEnAttente();}catch(e){}},600));
     if(session.user?.role==='admin')onFbAuthReady(()=>setTimeout(()=>{try{ecouterAlertesSecurite();}catch(e){}},900));
     if(session.user?.role==='admin')setTimeout(()=>{try{surveillerRapportDuSoir();}catch(e){}},3000);
+    // Boutique 3 : à chaque connexion de l'administrateur (pas seulement la première de la page)
+    if(session.user?.role==='admin')[6000,20000,60000].forEach(d=>setTimeout(()=>{try{creerBoutique3();}catch(e){console.error('boutique 3:',e);}},d));
     if(session.user?.role==='admin'&&!window._chargesAutoOk){window._chargesAutoOk=true;
       setTimeout(()=>{try{genererChargesAuto();}catch(e){console.error('charges auto:',e);}},12000);
       [15000,60000].forEach(d=>setTimeout(()=>{try{appliquerSeuilAlerteTous();}catch(e){console.error('seuil alerte:',e);}},d));
-      [12000,45000].forEach(d=>setTimeout(()=>{try{creerBoutique3();}catch(e){console.error('boutique 3:',e);}},d));
       setInterval(()=>{try{genererChargesAuto();}catch(e){}},60*60*1000);}
   },800);
 }
