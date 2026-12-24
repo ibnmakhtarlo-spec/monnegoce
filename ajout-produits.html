@@ -140,6 +140,7 @@ textarea{resize:vertical;min-height:80px;}
       <select id="fact-boutique">
         <option value="s1">🏪 Rahma Telecom</option>
         <option value="s2">🏬 Rayane Telecom</option>
+        <option value="s3" class="b3" style="display:none" disabled>🏢 Al Amana Telecom</option>
       </select>
     </div>
     <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;">
@@ -281,6 +282,10 @@ textarea{resize:vertical;min-height:80px;}
           <label id="lbl-s2">Stock initial — Rayane Telecom</label>
           <input id="f-s2" type="number" min="0" placeholder="0">
         </div>
+        <div class="fg b3" style="display:none">
+          <label id="lbl-s3">Stock initial — Al Amana Telecom</label>
+          <input id="f-s3" type="number" min="0" placeholder="0">
+        </div>
       </div>
     </div>
 
@@ -300,6 +305,10 @@ textarea{resize:vertical;min-height:80px;}
           <div class="fg" style="margin-bottom:8px;">
             <label id="lbl-ajout-s2">À ajouter — Rayane Telecom</label>
             <input id="f-ajout-s2" type="number" min="0" placeholder="0">
+          </div>
+          <div class="fg b3" style="margin-bottom:8px;display:none">
+            <label id="lbl-ajout-s3">À ajouter — Al Amana Telecom</label>
+            <input id="f-ajout-s3" type="number" min="0" placeholder="0">
           </div>
         </div>
         <button class="btn btn-green btn-w" onclick="ajouterAuStock()">➕ Ajouter au stock</button>
@@ -461,6 +470,11 @@ async function chargerCatalogue(){
 
     const snapStock=await fbDB.ref('negoce/stock_qty').once('value');
     stockCache=snapStock.val()||{};
+    // Boutique 3 (Al Amana Telecom) : champs affichés seulement si elle existe
+    try{const b3=(await fbDB.ref('negoce/shared/data/settings/B3/nom').once('value')).val();
+      window._b3=!!b3;
+      document.querySelectorAll('.b3').forEach(e=>{e.style.display=window._b3?'':'none';if(e.tagName==='OPTION')e.disabled=!window._b3;});
+    }catch(e){window._b3=false;}
   }catch(e){toast('❌ Chargement du catalogue : '+e.message,'err');}
 }
 
@@ -631,14 +645,14 @@ function chercher(){
     if(catFiltre&&p.cat!==catFiltre)return false;
     if(stockBas){
       const sq=stockCache[p.id]||{};
-      const total=(sq.s1||0)+(sq.s2||0);
+      const total=(sq.s1||0)+(sq.s2||0)+(sq.s3||0);
       if(total>(p.alerte||1))return false;
     }
     return true;
   }).slice(0,30);
   zone.innerHTML=res.length?res.map(p=>{
     const sq=stockCache[p.id]||{};
-    const total=(sq.s1||0)+(sq.s2||0);
+    const total=(sq.s1||0)+(sq.s2||0)+(sq.s3||0);
     const bas=total<=(p.alerte||1);
     return '<div class="res-item" onclick="chargerProduit(\''+p.id+'\')">'
     +'<div><div class="rn">'+esc(p.nom)+'</div>'
@@ -669,7 +683,7 @@ function chargerProduit(id){
   document.getElementById('stock-zone').style.display='none';
   document.getElementById('ajout-stock-zone').style.display='block';
   document.getElementById('f-ajout-s1').value='';
-  document.getElementById('f-ajout-s2').value='';
+  document.getElementById('f-ajout-s2').value='';document.getElementById('f-ajout-s3').value='';
   _margeAuto=null;document.getElementById('f-marge').value='';afficherMarges();   // produit existant : on garde son prix
   majMarge();
   majUniteLabels();
@@ -688,7 +702,7 @@ function nouveauFormulaire(){
   document.getElementById('f-alerte').value='2';
   document.getElementById('f-unite').value='pièce';
   document.getElementById('f-s1').value='';
-  document.getElementById('f-s2').value='';
+  document.getElementById('f-s2').value='';document.getElementById('f-s3').value='';
   document.getElementById('photo-prev').innerHTML='📦';
   photoActuelle='';
   document.getElementById('stock-zone').style.display='';
@@ -709,6 +723,8 @@ function majUniteLabels(){
   document.getElementById('lbl-s2').textContent='Stock initial — Rayane Telecom ('+pluriel+')';
   document.getElementById('lbl-ajout-s1').textContent='À ajouter — Rahma Telecom ('+pluriel+')';
   document.getElementById('lbl-ajout-s2').textContent='À ajouter — Rayane Telecom ('+pluriel+')';
+  document.getElementById('lbl-s3').textContent='Stock initial — Al Amana Telecom ('+pluriel+')';
+  document.getElementById('lbl-ajout-s3').textContent='À ajouter — Al Amana Telecom ('+pluriel+')';
 }
 majUniteLabels();
 
@@ -935,11 +951,13 @@ async function ajouterAuStock(){
   if(!produitEnEdition){toast('Chargez d\'abord un produit existant','err');return;}
   const s1=parseInt(document.getElementById('f-ajout-s1').value)||0;
   const s2=parseInt(document.getElementById('f-ajout-s2').value)||0;
-  if(s1<=0&&s2<=0){toast('Indiquez une quantité à ajouter','err');return;}
+  const s3=window._b3?(parseInt(document.getElementById('f-ajout-s3').value)||0):0;
+  if(s1<=0&&s2<=0&&s3<=0){toast('Indiquez une quantité à ajouter','err');return;}
   if(!fbConnected){toast('⛔ Connexion requise','err');return;}
   try{
     if(s1>0)await fbDB.ref('negoce/stock_qty/'+produitEnEdition+'/s1').transaction(cur=>(typeof cur==='number'?cur:0)+s1);
     if(s2>0)await fbDB.ref('negoce/stock_qty/'+produitEnEdition+'/s2').transaction(cur=>(typeof cur==='number'?cur:0)+s2);
+    if(s3>0)await fbDB.ref('negoce/stock_qty/'+produitEnEdition+'/s3').transaction(cur=>(typeof cur==='number'?cur:0)+s3);
 
     const identifiant=localStorage.getItem('mn_ajout_id')||'Anonyme';
     try{
@@ -948,15 +966,15 @@ async function ajouterAuStock(){
       bloc.logs=bloc.logs||[];
       bloc.logs.unshift({date:new Date().toISOString(),user:identifiant,userId:identifiant,role:'app-produits',
         action:'Ajustement stock',
-        details:document.getElementById('f-nom').value+' : +'+s1+' Rahma / +'+s2+' Rayane (via Ajout Rapide Produits)'});
+        details:document.getElementById('f-nom').value+' : +'+s1+' Rahma / +'+s2+' Rayane'+(s3?' / +'+s3+' Al Amana':'')+' (via Ajout Rapide Produits)'});
       bloc.logs=bloc.logs.slice(0,200);bloc._updated=Date.now();
       await fbDB.ref('negoce/logs/'+identifiant).set(bloc);
     }catch(e){}
 
     document.getElementById('f-ajout-s1').value='';
-    document.getElementById('f-ajout-s2').value='';
-    toast('✅ Stock ajouté : +'+s1+' Rahma / +'+s2+' Rayane','ok');
-    ajouterHistorique('stock',document.getElementById('f-nom').value,'+'+s1+' Rahma / +'+s2+' Rayane');
+    document.getElementById('f-ajout-s2').value='';document.getElementById('f-ajout-s3').value='';
+    toast('✅ Stock ajouté : +'+s1+' Rahma / +'+s2+' Rayane'+(s3?' / +'+s3+' Al Amana':''),'ok');
+    ajouterHistorique('stock',document.getElementById('f-nom').value,'+'+s1+' Rahma / +'+s2+' Rayane'+(s3?' / +'+s3+' Al Amana':''));
   }catch(e){
     console.error(e);
     toast('❌ Échec de l\'ajout au stock : '+e.message,'err');
@@ -1017,7 +1035,8 @@ async function enregistrerProduit(){
     if(!produitEnEdition){
       const s1=parseInt(document.getElementById('f-s1').value)||0;
       const s2=parseInt(document.getElementById('f-s2').value)||0;
-      await fbDB.ref('negoce/stock_qty/'+id).set({s1,s2});
+      const q={s1,s2};if(window._b3)q.s3=parseInt(document.getElementById('f-s3').value)||0;
+      await fbDB.ref('negoce/stock_qty/'+id).set(q);
     }
 
     // Traçabilité : visible dans le Journal d'audit de l'application principale.
@@ -1248,7 +1267,7 @@ async function validerFacture(){
            prix:Math.round((l.prix_achat||0)*1.3),achat:l.prix_achat||0,
            alerte:2,unite:'pièce',desc:'',photo:'',_updated:Date.now()};
         liste.push(p);
-        await fbDB.ref('negoce/stock_qty/'+p.id).set({s1:0,s2:0});
+        await fbDB.ref('negoce/stock_qty/'+p.id).set(window._b3?{s1:0,s2:0,s3:0}:{s1:0,s2:0});
         nbNouveaux++;
       } else if(l.prix_achat>0){
         p.achat=l.prix_achat;p._updated=Date.now();
