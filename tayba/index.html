@@ -2897,7 +2897,7 @@ function _empreinteListe(v){
   let somme=0,lg=0;
   for(let i=0;i<v.length;i++){
     const o=v[i];if(!o||typeof o!=='object')continue;
-    somme+=(+o.s1||0)*3+(+o.s2||0)*7+(+o.prix||0)+(+o.achat||0)*2+(+o.total||0)+(+o.credit||0)*5
+    somme+=(+o.s1||0)*3+(+o.s2||0)*7+(+o.s3||0)*17+(+o.prix||0)+(+o.achat||0)*2+(+o.total||0)+(+o.credit||0)*5
       +(+o.montant||0)+(+o.qte||0)+(+o._updated||0)%100003+(+o._modifieLe||0)%100003+(o.actif===false?13:0);
     if(o.items)somme+=o.items.length*11;
     lg+=(o.nom?o.nom.length:0)+(o.statut?o.statut.length:0)+(o.client?o.client.length:0)+(o.pwd?o.pwd.length:0);
@@ -8041,7 +8041,7 @@ function renderTrophee(){
       +'border-radius:11px;padding:11px 12px;margin-bottom:8px;">'
       +'<div style="display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap;">'
       +'<div style="display:flex;align-items:center;gap:9px;min-width:0;">'
-      +'<span style="font-size:19px;flex-shrink:0;">'+(gagnant?'🏆':(i===0?'🤝':'🥈'))+'</span>'
+      +'<span style="font-size:19px;flex-shrink:0;">'+(gagnant?'🏆':(i===0?'🤝':i===1?'🥈':'🥉'))+'</span>'
       +'<div style="min-width:0;">'
       +'<div style="font-size:12.5px;font-weight:800;color:'+col+';">'+escapeHtml(b.nom)
       +(mienne?' <span style="font-size:9px;font-weight:700;color:'+col+';">VOUS</span>':'')+'</div>'
@@ -8170,7 +8170,7 @@ function renderInventaire(){
   _retirerOptionsAdmin();
   let sortKey=document.getElementById('inv-sort')?.value||'nom';
   if(session.user?.role!=='admin'&&(sortKey==='ben'||sortKey==='marge'))sortKey='nom';
-  let prods=[...DB.produits].sort((a,b)=>{if(sortKey==='stock')returnsTot(b)-sTot(a);if(sortKey==='ben')return((b.prix-b.achat)*sTot(b))-((a.prix-a.achat)*sTot(a));if(sortKey==='marge'){const ma=a.prix>0?(a.prix-a.achat)/a.prix*100:0;const mb=b.prix>0?(b.prix-b.achat)/b.prix*100:0;return mb-ma;}return a.nom.localeCompare(b.nom);});
+  let prods=[...DB.produits].sort((a,b)=>{if(sortKey==='stock')return sTot(b)-sTot(a);if(sortKey==='ben')return((b.prix-b.achat)*sTot(b))-((a.prix-a.achat)*sTot(a));if(sortKey==='marge'){const ma=a.prix>0?(a.prix-a.achat)/a.prix*100:0;const mb=b.prix>0?(b.prix-b.achat)/b.prix*100:0;return mb-ma;}return a.nom.localeCompare(b.nom);});
   let totU=0,totV=0,totA=0,totBP=0,totBR=0,caT=0,coutT=0;
   const rows=prods.map(p=>{const stk=sTot(p);const mu=p.prix-(p.achat||0);const mPct=p.prix>0?Math.round(mu/p.prix*100):0;const vV=p.prix*stk;const vA=(p.achat||0)*stk;const bPot=mu*stk;const qV=vQty[p.id]||0;const bR=vBen[p.id]||0;const caP=vCA[p.id]||0;totU+=stk;totV+=vV;totA+=vA;totBP+=bPot;totBR+=bR;caT+=caP;coutT+=caP-bR;const mCls=mPct>=50?'color:var(--green);font-weight:700':mPct>=25?'color:var(--gold);font-weight:700':'color:var(--orange);font-weight:700';const st=stk<=0?'br':stk<=(p.alerte||1)?'by':'bg';const sl=stk<=0?'Rupture':stk<=(p.alerte||1)?'Faible':'OK';return`<tr><td>${p.photo?`<img src="${p.photo}" loading="lazy" decoding="async" style="width:22px;height:22px;border-radius:3px;object-fit:cover;">`:'📦'}</td><td><b>${p.nom}</b></td>${_tdStocks(p,p.alerte||1,'font-weight:700;')}<td style="font-weight:900;color:var(--cyan)">${stk}</td><td class="mono" style="color:var(--green)">${fmt(p.prix)}</td><td class="mono" style="color:var(--text2)">${fmt(p.achat||0)}</td><td class="mono" style="color:var(--gold);font-weight:700">${fmt(mu)}</td><td class="mono" style="${mCls}">${mPct}%</td><td class="mono" style="color:var(--blue)">${fmt(vV)}</td><td class="mono" style="color:var(--text2)">${fmt(vA)}</td><td class="mono" style="color:var(--green);font-weight:700">${fmt(bPot)}</td><td style="text-align:center"><span class="badge bb">${qV}</span></td><td class="mono" style="color:var(--purple);font-weight:700">${fmt(bR)}</td><td><span class="badge ${st}">${sl}</span></td></tr>`;});
   remplirProgressif('tb-inv',rows,`<tr><td colspan="15" class="empty"><div class="ei">📦</div>Aucun</td></tr>`);
@@ -9247,7 +9247,7 @@ function importJSON(input){const file=input.files[0];if(!file)return;const reade
   save();refreshAllSelects();buildBoutiqueSelects();setTheme(DB.settings.theme||'dark');toast('✅ Restauration réussie — rechargement...','ok');
   setTimeout(()=>location.reload(),1500);
   }catch(e){soundErr();toast('Fichier JSON invalide ou corrompu','err');console.error(e);}};reader.readAsText(file);input.value='';}
-function importCSVProduits(input){const file=input.files[0];if(!file)return;const reader=new FileReader();reader.onload=e=>{const lines=e.target.result.split('\n').filter(Boolean);const header=lines[0].split(',');let added=0;lines.slice(1).forEach(line=>{const cols=line.split(',');const obj={};header.forEach((h,i)=>obj[h.trim().toLowerCase()]=cols[i]?.trim()||'');if(obj.nom){DB.produits.push({id:'P'+String(DB.nextIds.p++).padStart(3,'0'),nom:obj.nom,ref:obj.ref||'',cat:obj.cat||obj.categorie||'Accessoire High-Tech',fourn:'',prix:parseFloat(obj.prix||obj.prix_vente||0)||0,achat:parseFloat(obj.achat||obj.prix_achat||0)||0,s1:parseInt(obj.s1||obj.stock_b1||0)||0,s2:parseInt(obj.s2||obj.stock_b2||0)||0,alerte:parseInt(obj.alerte||2)||2,unite:obj.unite||'pièce',desc:obj.desc||obj.description||'',photo:''});added++;}});save();renderProduits();refreshAllSelects();toast(`${added} produits importés ✅`,'ok');};reader.readAsText(file);input.value='';}
+function importCSVProduits(input){const file=input.files[0];if(!file)return;const reader=new FileReader();reader.onload=e=>{const lines=e.target.result.split('\n').filter(Boolean);const header=lines[0].split(',');let added=0;lines.slice(1).forEach(line=>{const cols=line.split(',');const obj={};header.forEach((h,i)=>obj[h.trim().toLowerCase()]=cols[i]?.trim()||'');if(obj.nom){DB.produits.push({id:'P'+String(DB.nextIds.p++).padStart(3,'0'),nom:obj.nom,ref:obj.ref||'',cat:obj.cat||obj.categorie||'Accessoire High-Tech',fourn:'',prix:parseFloat(obj.prix||obj.prix_vente||0)||0,achat:parseFloat(obj.achat||obj.prix_achat||0)||0,s1:parseInt(obj.s1||obj.stock_b1||obj['stock b1']||0)||0,s2:parseInt(obj.s2||obj.stock_b2||obj['stock b2']||0)||0,...(BTQS().includes('B3')?{s3:parseInt(obj.s3||obj.stock_b3||obj['stock b3']||0)||0}:{}),alerte:parseInt(obj.alerte||2)||2,unite:obj.unite||'pièce',desc:obj.desc||obj.description||'',photo:'',_updated:Date.now()});const _np=DB.produits[DB.produits.length-1];try{setStockQty(_np.id,_np.s1,_np.s2,_np.s3);}catch(e){}added++;}});save();renderProduits();refreshAllSelects();toast(`${added} produits importés ✅`,'ok');};reader.readAsText(file);input.value='';}
 
 // ══ ACCUEIL ══
 // Journal des changements produits: créations, stock, prix
@@ -12909,9 +12909,7 @@ function scanTraiter(brut,source){
 function searchBarcode(code){scanTraiter(code,'saisie');}
 function scanAfficherFiche(p,r,etat){
   const el=document.getElementById('scanner-result');el.style.display='block';
-  const s1=Number(p.s1)||0,s2=Number(p.s2)||0;
   const chef=session.user?.role==='admin';
-  const nb1=escapeHtml(DB.settings?.B1?.nom||'Boutique 1'),nb2=escapeHtml(DB.settings?.B2?.nom||'Boutique 2');
   let dispo=0;try{dispo=stockDisponible(p,session.boutique);}catch(e){dispo=sB(p,session.boutique);}
   const photo=p.photo?`<img src="${escapeHtml(p.photo)}" alt="">`:'<div class="scan-ph">📦</div>';
   const via={ref:'sa référence',id:'son identifiant',nom:'son nom'}[r.via];
@@ -12920,7 +12918,7 @@ function scanAfficherFiche(p,r,etat){
   el.innerHTML=`${bandeau}<div class="scan-fiche">${photo}<div style="flex:1;min-width:0;">
     <div class="scan-nom">${escapeHtml(p.nom)}</div>
     <div class="scan-det">${p.ref?'Réf '+escapeHtml(p.ref)+' · ':''}<b style="color:var(--gold)">${fmt(p.prix)}</b>${chef&&p.achat?' · achat '+fmt(p.achat):''}</div>
-    <div class="scan-det">Stock ${nb1} : <b>${s1}</b> · ${nb2} : <b>${s2}</b>${dispo<=0?' · <span style="color:var(--red);font-weight:700">épuisé ici</span>':''}</div>
+    <div class="scan-det">Stock ${BTQS().map(b=>escapeHtml(getBName(b))+' : <b>'+sB(p,b)+'</b>').join(' · ')}${dispo<=0?' · <span style="color:var(--red);font-weight:700">épuisé ici</span>':''}</div>
     <div class="scan-det" style="opacity:.65">Lu : <span class="mono">${escapeHtml(r.code)}</span>${via?' — reconnu par '+via:''}</div>
   </div></div>
   ${etat?'':`<div class="scan-actions">
