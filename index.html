@@ -3188,6 +3188,7 @@ async function prechargerComptesLogin(){
     if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CONFIG);
     if(ESPACE==='commerce')return;   // Mon Commerce : connexion uniquement par compte sécurisé
     await lireEtatSecu();
+    try{await lireBoutiquesPubliques();}catch(e){}
     if(_etatSecu.ferme)return;   // mode sécurisé : la connexion passe par Firebase, pas besoin de la liste
     await _attendreAuth();
     if(!firebase.auth().currentUser)await firebase.auth().signInAnonymously();
@@ -4067,7 +4068,7 @@ function startApp(){
     if(session.user?.role==='admin')onFbAuthReady(()=>setTimeout(()=>{try{ecouterAlertesSecurite();}catch(e){}},900));
     if(session.user?.role==='admin')setTimeout(()=>{try{surveillerRapportDuSoir();}catch(e){}},3000);
     // Boutique 3 : à chaque connexion de l'administrateur (pas seulement la première de la page)
-    if(session.user?.role==='admin')[6000,20000,60000].forEach(d=>setTimeout(()=>{try{creerBoutique3();}catch(e){console.error('boutique 3:',e);}},d));
+    if(session.user?.role==='admin')[6000,20000,60000].forEach(d=>setTimeout(()=>{try{creerBoutique3();publierBoutiques();}catch(e){console.error('boutique 3:',e);}},d));
     if(session.user?.role==='admin'&&!window._chargesAutoOk){window._chargesAutoOk=true;
       setTimeout(()=>{try{genererChargesAuto();}catch(e){console.error('charges auto:',e);}},12000);
       [15000,60000].forEach(d=>setTimeout(()=>{try{appliquerSeuilAlerteTous();}catch(e){console.error('seuil alerte:',e);}},d));
@@ -8238,6 +8239,26 @@ function _chargesDues(){
 const SEUIL_ALERTE_TOUS=2;
 // Boutique 3 : Al Amana Telecom (Groupe Rahma), 1 caisse. Créée une seule fois par l'administrateur,
 // après la synchronisation, puis envoyée à tous les appareils. Même téléphone, NINEA et RC que Rahma.
+// Liste publique des boutiques (noms seulement) : un ordinateur neuf voit Al Amana dès l'écran de connexion
+async function lireBoutiquesPubliques(){
+  if(ESPACE!=='negoce'||DB.settings?.B3)return;
+  const v=(await _avecDelai(firebase.database().ref('public/boutiques').once('value'),6000)).val();
+  if(v&&v.B3&&typeof v.B3.nom==='string'&&v.B3.nom.trim()&&DB.settings){
+    DB.settings.B3={nom:v.B3.nom,adr:v.B3.adr||'',tel:v.B3.tel||DB.settings.B1?.tel||'',ninea:'',rc:'',logo:LOGO_B3};
+    SS('settings',DB.settings);
+    const c=v.B3.caisse;
+    if(c&&typeof c.id==='string'&&/^C\d+$/.test(c.id)&&!(DB.caisses||[]).some(x=>x&&(x.id===c.id||x.boutique==='B3'))){
+      DB.caisses=DB.caisses||[];DB.caisses.push({id:c.id,nom:String(c.nom||'Caisse Al Amana').slice(0,40),boutique:'B3',responsable:'',fond:0});SS('caisses',DB.caisses);
+    }
+    try{buildBoutiqueSelects();_majEntetesBoutiques();}catch(e){}
+  }
+}
+function publierBoutiques(){
+  if(ESPACE!=='negoce'||session.user?.role!=='admin'||!DB.settings?.B3||typeof firebase==='undefined')return;
+  const b3=DB.settings.B3;
+  const c=(DB.caisses||[]).find(x=>x&&x.boutique==='B3');
+  try{firebase.database().ref('public/boutiques/B3').set({nom:b3.nom||'Al Amana Telecom',adr:b3.adr||'',tel:b3.tel||'',...(c?{caisse:{id:c.id,nom:c.nom||'Caisse Al Amana'}}:{})}).catch(()=>{});}catch(e){}
+}
 function creerBoutique3(){
   if(ESPACE!=='negoce'||session.user?.role!=='admin'||!DB.settings||!DB.settings.B1)return false;
   let ch=false;
