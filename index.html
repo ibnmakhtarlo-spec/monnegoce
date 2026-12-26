@@ -4857,6 +4857,7 @@ function validerVente(){
   const btnT=document.getElementById('btn-ticket');if(btnT){btnT.style.display='block';}
   try{if(reglagesTicket().auto)setTimeout(()=>imprimerTicket(fac.id),300);}catch(e){}
   toast(`✅ ${fac.id} — ${fmt(total)} · Barakal lah 🤲`,'ok');
+  try{if(client&&(mode==='credit'||mode==='acompte'||client.tel))empEvenement('facture',{fac,client});}catch(e){}
   setTimeout(()=>{try{majObjectifCaisse();verifierObjectifs();}catch(e){}},400);
 }
 
@@ -5783,6 +5784,7 @@ function nfValider(){
   try{controlerVenteSuspecte(fac,r);}catch(e){console.error('contrôle facture:',e);}
   save();currentFact=JSON.parse(JSON.stringify(fac));lastFactId=fac.id;soundOk();playBarakalLah();closeModal('modal-nf');renderFactures();
   toast(`✅ Facture ${fac.id} — ${fmt(total)} · Barakal lah 🤲`,'ok');setTimeout(()=>openFactDetail(fac.id),350);
+  try{if(client)empEvenement('facture',{fac,client});}catch(e){}
 }
 
 // ══ FACTURE PROFORMA (depuis la caisse) ══
@@ -8897,7 +8899,7 @@ function empComprendre(texte){
   }
   // Aide
   if(/^(aide|help|\?|que sais.?tu faire|tu sais faire quoi|que peux.?tu faire|qu est.?ce que tu (sais|peux) faire)/.test(t))
-    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches »<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »'};
+    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>encaisser</b> : « Moussa a payé 5000 en wave », « solde la dette de Moussa », « avance 10000 de Moussa », « factures de Moussa », « nouvelle facture pour Moussa »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches »<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »'};
   // Formation
   if(/(comment|apprend|forme|formation|explique|montre.?moi|c est quoi|tuto|je veux savoir|aide.?moi a)/.test(t)){
     const g=Object.entries(EMP_GUIDES).map(([k,g])=>({k,g,s:g.mots.filter(m=>new RegExp('(^|\\s)'+_empNorm(m)+'(s|r|e)?(\\s|$)').test(t)).reduce((a,m)=>a+m.length,0)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s)[0];
@@ -8990,6 +8992,52 @@ function empComprendre(texte){
     return {action:{type:'depense',mont,lib:lib.charAt(0).toUpperCase()+lib.slice(1),cat,b:session.boutique||'B1',
       resume:'💸 Dépense de <b>'+fmt(mont)+'</b> « '+escapeHtml(lib)+' » ('+escapeHtml(cat)+') pour '+escapeHtml(getBName(session.boutique||'B1'))}};
   }
+  // Paiement d'une dette / avance / solde
+  {
+    const MODES={wave:'wave',orange:'orange',om:'orange','orange money':'orange',carte:'carte',especes:'especes',espece:'especes',cash:'especes',liquide:'especes',free:'mobile','free money':'mobile'};
+    const modeDe=x=>{for(const[k,v]of Object.entries(MODES))if(new RegExp('\\b'+k+'\\b').test(x))return v;return 'especes';};
+    let nomCl=null,montant=null,tout=false,avance=false;
+    let m;
+    if((m=t.match(/^(?:solde|solder|regle|regler) (?:la |sa )?(?:dette|creance|credit) (?:de |d )?(.+)$/))||(m=t.match(/^(.+?) (?:solde|a solde|regle|a regle) (?:sa |toute sa |la )?(?:dette|creance|credit)/))){nomCl=m[1];tout=true;}
+    else if((m=t.match(/^(.+?) (?:a |vient de |m a )?(?:paye|verse|donne|regle|rembourse|envoye)\s+(\d[\d\s]*)/))){nomCl=m[1];montant=Number(m[2].replace(/\s/g,''));}
+    else if((m=t.match(/^(?:paiement|versement|remboursement|avance|acompte)\s+(?:de\s+)?(\d[\d\s]*)\s*(?:f|fcfa|francs?)?\s+(?:de|pour|d)\s+(.+)$/))){montant=Number(m[1].replace(/\s/g,''));nomCl=m[2];avance=/^(avance|acompte)/.test(t);}
+    else if((m=t.match(/^(?:avance|acompte)\s+(?:de\s+)?(.+?)\s+(\d[\d\s]*)/))){nomCl=m[1];montant=Number(m[2].replace(/\s/g,''));avance=true;}
+    if(nomCl){
+      nomCl=nomCl.replace(/\b(en|par|avec)?\s*(wave|orange money|orange|om|carte|especes|espece|cash|liquide|free money|free)\b/g,'').replace(/\b(f|fcfa|francs?)\b/g,'').replace(/^(le client|la cliente|client|cliente)\s+/,'').trim();
+      const cands=(DB.clients||[]).filter(c=>c&&_clientCorrespond(c,nomCl));
+      if(!cands.length)return {rep:'Je ne trouve pas le client « '+escapeHtml(nomCl)+' ». Vérifiez son nom ou cherchez-le dans 👥 Clients.'};
+      if(cands.length>1&&!cands.some(c=>_norm(c.nom)===_norm(nomCl)))return {rep:'Plusieurs clients correspondent : '+cands.slice(0,6).map(c=>'<b>'+escapeHtml(c.nom)+'</b>'+(c.tel?' ('+escapeHtml(c.tel)+')':'')).join(', ')+'. Précisez le nom complet.'};
+      const c=cands.find(x=>_norm(x.nom)===_norm(nomCl))||cands[0];
+      const du=Number(c.credit)||0;
+      if(du<=0){
+        if(avance)return {rep:'<b>'+escapeHtml(c.nom)+'</b> ne doit rien. Une avance sur un achat se fait à la caisse : ajoutez les produits, choisissez ce client et le paiement <b>💼 Acompte</b>. <a href="#" onclick="empCaissePour(\''+c.id+'\');return false">Ouvrir la caisse pour '+escapeHtml(c.nom)+'</a>'};
+        return {rep:'✅ <b>'+escapeHtml(c.nom)+'</b> ne doit rien.'};
+      }
+      if(tout)montant=du;
+      if(!montant||montant<=0)return {rep:'Quel montant ? Exemple : « '+escapeHtml(c.nom)+' a payé 5000 en wave ».'};
+      if(montant>du)return {rep:'⚠️ '+escapeHtml(c.nom)+' ne doit que <b>'+fmt(du)+'</b>. Le paiement ne peut pas dépasser la dette.'};
+      const mode=modeDe(t);
+      return {action:{type:'paiement',cid:c.id,montant,mode,
+        resume:'💰 Encaisser <b>'+fmt(montant)+'</b> de <b>'+escapeHtml(c.nom)+'</b> en '+escapeHtml(mode==='especes'?'espèces':mode)+'<br>Dette : '+fmt(du)+' → <b>'+fmt(du-montant)+'</b>'+(du-montant===0?' (soldée ✅)':'')}};
+    }
+  }
+  // Factures d'un client
+  {
+    let m;
+    if((m=t.match(/^(?:nouvelle facture|fais une facture|faire une facture|cree une facture|facture) (?:pour|a|au nom de) (.+)$/))){
+      const c=(DB.clients||[]).find(x=>x&&_clientCorrespond(x,m[1]));
+      if(!c)return {rep:'Je ne trouve pas le client « '+escapeHtml(m[1])+' ».'};
+      return {factureNouvelle:c.id};
+    }
+    if((m=t.match(/(?:derniere facture|dernieres factures|factures?) (?:de|du client|d) (.+)$/))){
+      const c=(DB.clients||[]).find(x=>x&&_clientCorrespond(x,m[1]));
+      if(!c)return {rep:'Je ne trouve pas le client « '+escapeHtml(m[1])+' ».'};
+      const fs=(DB.factures||[]).filter(f=>_factDuClient(f,c)).sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,5);
+      if(!fs.length)return {rep:'Aucune facture pour <b>'+escapeHtml(c.nom)+'</b>.'};
+      return {rep:'🧾 Factures de <b>'+escapeHtml(c.nom)+'</b>'+((Number(c.credit)||0)>0?' · doit <b>'+fmt(c.credit)+'</b>':'')+'<br>'+fs.map(f=>'<a href="#" onclick="empFermer();openFactDetail(\''+escapeHtml(f.id)+'\');return false">'+escapeHtml(f.id)+'</a> — '+new Date(f.date).toLocaleDateString('fr-FR')+' — '+fmt(f.total)+' ('+escapeHtml(f.mode)+')').join('<br>')
+        +(c.tel?'<br><button class="btn btn-ghost btn-xs" style="margin-top:5px" onclick="empRecuFacture(\''+escapeHtml(fs[0].id)+'\')">📤 Envoyer la dernière au client</button>':'')};
+    }
+  }
   // Questions : réponses existantes (ventes, stock, créances…)
   try{const r=assistantVocalLocal(brut);if(r)return {rep:escapeHtml(r.ecrit),oral:r.oral};}catch(e){}
   try{const loc=assistantLocal(brut);if(loc)return {html:_renduAnalyse(loc)};}catch(e){}
@@ -9036,6 +9084,19 @@ function empExecuter(a){
     const d={id:'DEP'+Date.now().toString(36).toUpperCase().slice(-6),lib:a.lib,cat:a.cat,montant:a.mont,boutique:a.b,par:qui,date:maintenant().toISOString()};
     DB.depenses.push(d);logAction('Dépense',a.lib+' '+a.mont+' (assistant)');save();try{renderDepenses();}catch(e){}
     return '✅ Dépense de '+fmt(a.mont)+' enregistrée.';
+  }
+  if(a.type==='paiement'){
+    const c=clientParId(a.cid);if(!c)return '❌ Client introuvable.';
+    const du=Number(c.credit)||0;if(a.montant>du)return '❌ Le montant dépasse la dette ('+fmt(du)+').';
+    c.credit=Math.max(0,du-a.montant);
+    c.reglements=Array.isArray(c.reglements)?c.reglements:[];
+    c.reglements.push({id:'RG'+Date.now().toString(36).toUpperCase(),date:maintenant().toISOString(),montant:a.montant,mode:a.mode,caisse:session.caisse||'',boutique:session.boutique,userId:session.user?.id||'',vendeur:session.user?.nom||''});
+    if(c.reglements.length>200)c.reglements=c.reglements.slice(-200);
+    logAction(c.credit===0?'Créance soldée':'Paiement partiel créance',c.nom+' — '+fmt(a.montant)+' ('+a.mode+') via '+empNom());
+    save();try{renderCreances();renderClients();}catch(e){}
+    try{addNotif('Paiement créance',c.nom+' — '+fmt(a.montant),'ok');}catch(e){}
+    return '✅ Paiement enregistré. '+escapeHtml(c.nom)+(c.credit===0?' a <b>soldé</b> sa dette 🎉':' doit encore <b>'+fmt(c.credit)+'</b>.')
+      +(c.tel?'<br><button class="btn btn-ghost btn-xs" style="margin-top:5px" onclick="empRecuPaiement(\''+c.id+'\','+a.montant+',\''+a.mode+'\')">📤 Envoyer le reçu par WhatsApp</button>':'');
   }
   if(a.type==='cloture'){
     empFermer();setTimeout(()=>{try{cloturerCaisse(a.caisse);}catch(e){toast('Clôture impossible : '+e.message,'err');}},150);
@@ -9084,6 +9145,7 @@ function _empRepondre(r){
     _empAjouter('bot',html);return;
   }
   if(r.guide)return empGuide(r.guide);
+  if(r.factureNouvelle){const c=clientParId(r.factureNouvelle);empFermer();try{nav('factures');openNouvelleFacture();openModal('modal-nf');selectNFClient(c.id,c.nom);}catch(e){}_empAjouter('bot','🧾 Nouvelle facture ouverte pour <b>'+escapeHtml(c?.nom||'')+'</b>. Ajoutez les produits puis ✅ Créer la Facture.');return;}
   if(r.taches)return empBriefing(true);
   if(r.nav){
     if(r.nav==='transfert'){try{openTransfertStock();}catch(e){}_empAjouter('bot','🔄 Transfert de stock ouvert.');return;}
@@ -9181,6 +9243,40 @@ function empSurveiller(){
       SS(cle,1);toast('🏁 Il est l\'heure de clôturer la caisse','warn');
       _empAjouter('bot','🏁 Il est 19h15 : pensez à <b>clôturer la caisse</b> avant de fermer. <button class="btn btn-gold btn-xs" onclick="empEnvoyer(\'clôture la caisse\')">Clôturer</button>');_empBadge(1);
     }
+  }catch(e){}
+}
+// ── Reçus WhatsApp et annonces (paiement, acompte, facture) ──
+function _empWa(tel,msg){const n=String(tel||'').replace(/\D/g,'');if(!n){toast('Ce client n\'a pas de numéro','err');return;}window.open('https://wa.me/'+(n.length===9?'221'+n:n)+'?text='+encodeURIComponent(msg),'_blank');}
+function _empSignature(b){const s=DB.settings[b||session.boutique]||{};return '— '+(s.nom||getBName(b||session.boutique))+(s.tel?' · '+s.tel:'');}
+function empRecuPaiement(cid,montant,mode){
+  const c=clientParId(cid);if(!c)return;
+  const modes={especes:'espèces',wave:'Wave',orange:'Orange Money',carte:'carte',mobile:'mobile money'};
+  const msg='Bonjour '+c.nom+' 🙏\nNous avons bien reçu votre paiement de '+_fmtBase(montant)+' FCFA ('+(modes[mode]||mode)+') le '+new Date().toLocaleDateString('fr-FR')+'.\n'
+    +((Number(c.credit)||0)>0?'Reste à payer : '+_fmtBase(c.credit)+' FCFA.':'Votre compte est soldé ✅ Merci pour votre confiance !')+'\n'+_empSignature();
+  _empWa(c.tel,msg);
+}
+function empRecuFacture(fid){
+  const f=(DB.factures||[]).find(x=>x.id===fid);if(!f)return;const c=clientParId(f.clientId);
+  const lignes=(f.items||[]).slice(0,8).map(i=>'• '+i.nom+' x'+i.qty+' : '+_fmtBase(i.prix*i.qty)+' F').join('\n');
+  let pay='';
+  if(f.mode==='credit')pay='Payé à crédit.';else if(f.mode==='acompte')pay='Acompte versé : '+_fmtBase(Number(f.acompteVerse)||0)+' F · Reste : '+_fmtBase(Math.max(0,f.total-(Number(f.acompteVerse)||0)))+' F.';else pay='Payé ✅';
+  const msg='Bonjour '+(c?.nom||f.client)+' 🙏\nMerci pour votre achat. Facture '+f.id+' du '+new Date(f.date).toLocaleDateString('fr-FR')+' :\n'+lignes+'\nTotal : '+_fmtBase(f.total)+' FCFA. '+pay
+    +(c&&(Number(c.credit)||0)>0?'\nTotal dû à ce jour : '+_fmtBase(c.credit)+' FCFA.':'')+'\n'+_empSignature(f.boutique);
+  _empWa(c?.tel,msg);
+}
+function empCaissePour(cid){const c=clientParId(cid);empFermer();try{nav('caisse');selectPOSClient(c.id,c.nom);}catch(e){}}
+// Ndimbal annonce chaque encaissement de dette, acompte et facture à crédit (avec reçu WhatsApp)
+function empEvenement(type,d){
+  try{
+    let html='';
+    if(type==='paiement'){const c=d.client;html='💰 <b>'+escapeHtml(c.nom)+'</b> a payé <b>'+fmt(d.montant)+'</b>'+(c.credit>0?' · reste <b>'+fmt(c.credit)+'</b>':' · dette <b>soldée</b> 🎉')
+      +(c.tel?' <button class="btn btn-ghost btn-xs" onclick="empRecuPaiement(\''+c.id+'\','+d.montant+',\''+d.mode+'\')">📤 Reçu</button>':'');}
+    else if(type==='facture'){const f=d.fac,c=d.client;if(!c)return;
+      const t=f.mode==='acompte'?'avance de <b>'+fmt(Number(f.acompteVerse)||0)+'</b> sur <b>'+fmt(f.total)+'</b> · reste <b>'+fmt(Math.max(0,f.total-(Number(f.acompteVerse)||0)))+'</b>':f.mode==='credit'?'<b>'+fmt(f.total)+'</b> à crédit · doit maintenant <b>'+fmt(c.credit||0)+'</b>':'<b>'+fmt(f.total)+'</b> payé';
+      html='🧾 Facture <b>'+escapeHtml(f.id)+'</b> — '+escapeHtml(c.nom)+' : '+t+(c.tel?' <button class="btn btn-ghost btn-xs" onclick="empRecuFacture(\''+escapeHtml(f.id)+'\')">📤 Reçu</button>':'');}
+    if(!html)return;
+    _empAjouter('bot',html);
+    const p=document.getElementById('emp-panel');if(!p||!p.classList.contains('open'))_empBadge((+document.getElementById('emp-badge')?.textContent||0)+1);
   }catch(e){}
 }
 function empDicter(){
@@ -9463,6 +9559,7 @@ function confirmSolderPartiel(){
   try{if(document.getElementById('sec-clients')?.classList.contains('active'))renderClients();}catch(e){}
   addNotif('Paiement partiel',`${c.nom} — ${fmt(montant)} soldé`,'ok');
   toast(`${fmt(montant)} soldé pour ${c.nom} ✅`,'ok');
+  try{empEvenement('paiement',{client:c,montant,mode});}catch(e){}
 }
 
 function relancerClient(id){
