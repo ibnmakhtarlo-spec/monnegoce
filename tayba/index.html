@@ -8782,6 +8782,7 @@ function renderRapports(){
 // (la clé API, si elle existe, l'aide seulement à comprendre les phrases difficiles).
 // ══════════════════════════════════════════════════════════════════════
 let _empAction=null;            // action en attente de confirmation
+function empNom(){return (DB.settings&&DB.settings.assistantNom)||'Ndimbal';}   // « Ndimbal » : l'aide, en wolof
 let _empMsgs=[];                // conversation affichée
 const EMP_PAGES={caisse:['caisse','pos','vente','vendre'],factures:['facture'],devis:['devis','proforma'],retours:['retour'],depenses:['depense'],
   produits:['produit','article'],clients:['client'],creances:['creance','dette','credit'],'ventes-jour':['ventes du jour','ventes jour'],
@@ -8882,6 +8883,16 @@ function _empPeutStock(){return _empChef()||hasPerm('transfert')||hasPerm('stock
 function empComprendre(texte){
   const brut=String(texte||'').trim();const t=_empNorm(brut);
   if(!t)return null;
+  // Son nom
+  if(/(comment tu t appelles|ton nom|qui es.?tu|tu t appelles comment|c est quoi ton nom)/.test(t)&&!/(appelle.?toi|ton nom (est|sera|c est) )/.test(t))
+    return {rep:'Je m\'appelle <b>'+escapeHtml(empNom())+'</b> 👔, votre assistant. « Ndimbal » veut dire « l\'aide » en wolof.'};
+  const mNom=brut.match(/(?:appelle[- ]toi|ton nom (?:est|sera|c'est)|je t'appelle(?:rai)?)\s+([A-Za-zÀ-ÿ' -]{2,20})\s*$/i);
+  if(mNom){
+    if(session.user?.role!=='admin')return {rep:'⛔ Seul l\'administrateur peut changer mon nom.'};
+    const n=mNom[1].trim();const nom=n.charAt(0).toUpperCase()+n.slice(1);
+    DB.settings.assistantNom=nom;save();_empMajNom();
+    return {rep:'✅ D\'accord, maintenant je m\'appelle <b>'+escapeHtml(nom)+'</b>.'};
+  }
   // Aide
   if(/^(aide|help|\?|que sais.?tu faire|tu sais faire quoi|que peux.?tu faire|qu est.?ce que tu (sais|peux) faire)/.test(t))
     return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches »<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »'};
@@ -9043,12 +9054,14 @@ function empOuvrir(){
   p.classList.add('open');
   if(!_empMsgs.length){
     const nom=(session.user?.nom||'').split(' ')[0];
-    _empAjouter('bot','👋 Bonjour'+(nom?' '+escapeHtml(nom):'')+' ! Je suis votre <b>assistant</b>. Donnez-moi un ordre, demandez-moi un rappel, ou dites « comment faire… » pour apprendre. Je vous demande toujours avant de changer quelque chose.');
+    _empMajNom();
+    _empAjouter('bot','👋 Bonjour'+(nom?' '+escapeHtml(nom):'')+' ! Je suis <b>'+escapeHtml(empNom())+'</b>, votre assistant. Donnez-moi un ordre, demandez-moi un rappel, ou dites « comment faire… » pour apprendre. Je vous demande toujours avant de changer quelque chose.');
     empBriefing(false);
   }
   setTimeout(()=>document.getElementById('emp-input')?.focus(),80);
   _empBadge(0);
 }
+function _empMajNom(){const h=document.getElementById('emp-titre');if(h)h.textContent='👔 '+empNom();const f=document.getElementById('emp-fab');if(f)f.title=empNom()+' : ordres, rappels, formation';}
 function empFermer(){document.getElementById('emp-panel')?.classList.remove('open');}
 function empEnvoyer(txt){
   const inp=document.getElementById('emp-input');
@@ -9156,7 +9169,7 @@ function empSurveiller(){
     toast('⏰ Rappel : '+t.titre,'warn');
     try{pt(880,.15,'sine',.5);setTimeout(()=>pt(880,.15,'sine',.5),250);}catch(e){}
     try{if('Notification' in window&&Notification.permission==='granted')new Notification('⏰ Rappel — '+(DB.settings.appNom||'Mon Négoce'),{body:t.titre});}catch(e){}
-    _empAjouter('bot','⏰ <b>Rappel :</b> '+escapeHtml(t.titre)+' <button class="btn btn-ghost btn-xs" onclick="empTacheFaite(\''+t.id+'\',{checked:true});this.disabled=true">✅ Fait</button>');
+    _empAjouter('bot','⏰ <b>'+escapeHtml(empNom())+' vous rappelle :</b> '+escapeHtml(t.titre)+' <button class="btn btn-ghost btn-xs" onclick="empTacheFaite(\''+t.id+'\',{checked:true});this.disabled=true">✅ Fait</button>');
   });
   if(nouveaux){save();_empBadge(nouveaux);}
   // Rappel de clôture du soir (une fois par jour et par caisse)
@@ -14307,7 +14320,7 @@ fetchWeather(cwConf.ville);
 <!-- BULLE CHAT FLOTTANTE (style Facebook Messenger) -->
 <button id="emp-fab" onclick="empOuvrir()" title="Mon assistant : ordres, rappels, formation" aria-label="Ouvrir mon assistant" style="position:fixed;bottom:82px;right:18px;width:54px;height:54px;border-radius:50%;border:none;background:linear-gradient(135deg,#7c3aed,#2563eb);box-shadow:0 4px 16px rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;font-size:26px;cursor:pointer;z-index:880;color:#fff;">👔<span id="emp-badge" style="position:absolute;top:-3px;right:-3px;background:var(--red);color:#fff;font-size:10px;font-weight:900;border-radius:50%;min-width:18px;height:18px;display:none;align-items:center;justify-content:center;padding:0 4px;">0</span></button>
 <div id="emp-panel" role="dialog" aria-label="Mon assistant">
-  <div class="emp-head"><span>👔 Mon assistant</span><span style="display:flex;gap:6px;"><button class="btn btn-ghost btn-xs" onclick="empBriefing(true)" title="Ce que je dois faire">📋</button><button class="btn btn-ghost btn-xs" onclick="empFermer()" aria-label="Fermer">✕</button></span></div>
+  <div class="emp-head"><span id="emp-titre">👔 Ndimbal</span><span style="display:flex;gap:6px;"><button class="btn btn-ghost btn-xs" onclick="empBriefing(true)" title="Ce que je dois faire">📋</button><button class="btn btn-ghost btn-xs" onclick="empFermer()" aria-label="Fermer">✕</button></span></div>
   <div id="emp-fil"></div>
   <div class="emp-chips">
     <button onclick="empEnvoyer('mes tâches')">📋 À faire</button>
