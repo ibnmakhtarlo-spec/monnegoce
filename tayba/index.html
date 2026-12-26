@@ -4350,7 +4350,7 @@ function renderTopVentes(){
       const q=x.qB[b]||0;if(!q)return;
       const st=sB(p,b),jr=st/(q/P.jours);
       if(st<=0)x.rupt=true;
-      if(x.jours==null||jr<x.jours){x.jours=jr;x.ouJours=bq==='tous'?getBName(b).split(' ')[0]:'';}
+      if(x.jours==null||jr<x.jours){x.jours=jr;x.ouJours=bq==='tous'?nomCourtB(b):'';}
     });}
     const pv=prev.get(x.id||('nom:'+x.nom));x.qPrev=pv?pv.qte:0;
     x.aCommander=x.stock!=null&&(x.rupt||(x.jours!=null&&x.jours<7));
@@ -4490,7 +4490,7 @@ function partagerPrimes(){
   if(!_prDernier)renderPrimes();
   const {P,bq,L}=_prDernier,R=reglesPrimes();
   const l=['🏅 *PRIMES VENDEURS* — '+P.lib+(bq==='tous'?'':' — '+getBName(bq)),''];
-  L.forEach((x,i)=>l.push(`${i+1}. ${x.nom} (${getBName(x.b).split(' ')[0]}) : ${fmt(x.ca)} de ventes → prime *${fmt(x.prime)}*`));
+  L.forEach((x,i)=>l.push(`${i+1}. ${x.nom} (${nomCourtB(x.b)}) : ${fmt(x.ca)} de ventes → prime *${fmt(x.prime)}*`));
   l.push('','💰 Total primes : '+fmt(L.reduce((t,x)=>t+x.prime,0)));
   l.push('📌 Règle : '+texteReglePrime(R));
   window.open('https://wa.me/?text='+encodeURIComponent(l.join('\n')),'_blank');
@@ -9104,7 +9104,14 @@ function empExecuter(a){
 }
 
 // ── Interface ──
+// Quand on lui parle (🎤), Ndimbal répond aussi à voix haute
+function _empDire(html,oral){
+  if(!window._empParle||typeof parlerVoix!=='function')return;
+  const txt=oral||String(html||'').replace(/<button[\s\S]*?<\/button>/g,'').replace(/<[^>]+>/g,' ').replace(/&#0?39;/g,"'").replace(/&amp;/g,'&').replace(/FCFA/g,'francs').replace(/[^\p{L}\p{N}\s',.:%→-]/gu,' ').replace(/→/g,' devient ').replace(/\s+/g,' ').trim();
+  if(txt)try{parlerVoix(txt.slice(0,400));}catch(e){}
+}
 function _empAjouter(qui,html){
+  if(qui==='bot')_empDire(html,window._empOral);window._empOral=null;
   _empMsgs.push({qui,html});if(_empMsgs.length>60)_empMsgs=_empMsgs.slice(-60);
   const box=document.getElementById('emp-fil');if(!box)return;
   box.insertAdjacentHTML('beforeend','<div class="emp-msg emp-'+qui+'">'+html+'</div>');
@@ -9151,7 +9158,7 @@ function _empRepondre(r){
     _empAjouter('bot','📂 J\'ouvre '+(EMP_NOMS_PAGES[r.nav]||r.nav)+'.');return;
   }
   if(r.html){_empAjouter('bot',r.html);return;}
-  if(r.rep){_empAjouter('bot',r.rep);return;}
+  if(r.rep){window._empOral=r.oral||null;_empAjouter('bot',r.rep);return;}
 }
 function empConfirmer(oui){
   const a=_empAction;_empAction=null;
@@ -9281,7 +9288,7 @@ function empDicter(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){toast('La dictée n\'est pas disponible sur cet appareil','err');return;}
   try{const r=new SR();r.lang='fr-FR';r.interimResults=false;r.maxAlternatives=1;
-    r.onresult=e=>{const t=e.results[0][0].transcript;empEnvoyer(t);};
+    r.onresult=e=>{const t=e.results[0][0].transcript;window._empParle=true;empEnvoyer(t);setTimeout(()=>{window._empParle=false;},1500);};
     r.onerror=()=>toast('Je n\'ai pas entendu','warn');r.start();toast('🎤 Je vous écoute…','info');}catch(e){toast('Micro indisponible','err');}
 }
 function empDemarrer(){
@@ -10964,7 +10971,7 @@ function assistantVocalLocal(question){
                    oral:'Aucune vente '+per.label+(bs.length===1?' à '+nomB(bs[0]):'')+'.'};
     const ecrit='📊 Ventes '+per.label+' : '+r.map(x=>x.nom+' '+fmt(x.ca)+' ('+x.nb+')').join(' · ')+(r.length>1?' — Total '+fmt(tot):'');
     const oral=(r.length>1
-      ? per.label.charAt(0).toUpperCase()+per.label.slice(1)+', '+r.map(x=>x.nom.split(' ')[0]+' a fait '+_vPl(x.nb,'vente')+' pour '+_vMontant(x.ca)).join(', et ')+'. Au total, '+_vMontant(tot)+'.'
+      ? per.label.charAt(0).toUpperCase()+per.label.slice(1)+', '+r.map(x=>String(x.nom).replace(/\s*telecom/i,'').trim()+' a fait '+_vPl(x.nb,'vente')+' pour '+_vMontant(x.ca)).join(', et ')+'. Au total, '+_vMontant(tot)+'.'
       : per.label.charAt(0).toUpperCase()+per.label.slice(1)+', '+r[0].nom+' a fait '+_vPl(r[0].nb,'vente')+' pour '+_vMontant(r[0].ca)+'.');
     return {ecrit,oral};
   }
@@ -11685,7 +11692,7 @@ function rapportTexte(r){
   const vs=Object.entries(r.vendeurs).sort((a,b)=>b[1].ca-a[1].ca);
   if(vs.length)L.push('👤 '+vs.map(([n,v])=>n+' '+fmt(v.ca)+' ('+v.nb+')').join(' · '));
   L.push('📝 Crédits accordés : '+fmt(r.creditsJour)+' · Dettes clients : '+fmt(r.dettes)+' ('+r.nbDebiteurs+' clients)');
-  L.push('📦 Ruptures : '+r.bout.map(x=>x.nom.split(' ')[0]+' '+x.rupt).join(' · ')+' · stock faible : '+r.stockFaible);
+  L.push('📦 Ruptures : '+r.bout.map(x=>String(x.nom).replace(/\s*telecom/i,'').trim()+' '+x.rupt).join(' · ')+' · stock faible : '+r.stockFaible);
   L.push(r.alertes.length?'⚠️ '+r.alertes.length+' alerte'+(r.alertes.length>1?'s':'')+' en caisse :':'✅ Aucune alerte en caisse');
   r.alertes.slice(0,8).forEach(a=>L.push('   • '+a.message));
   return L.join('\n');
