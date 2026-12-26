@@ -8847,7 +8847,7 @@ const EMP_GUIDES={
 // ── Outils de compréhension ──
 function _empNorm(s){return _norm(String(s||'')).replace(/[’']/g,' ').replace(/\s+/g,' ').trim();}
 const _EMP_NB={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,quinze:15,vingt:20,trente:30,cinquante:50,cent:100};
-function _empNombre(s){s=String(s||'').replace(/(\d)\s+(?=\d{3}\b)/g,'$1');const m=s.match(/\d+(?:[.,]\d+)?/);if(m)return Number(m[0].replace(',','.'));for(const[k,v]of Object.entries(_EMP_NB))if(new RegExp('\\b'+k+'\\b').test(s))return v;return null;}
+function _empNombre(s){s=String(s||'').replace(/(\d)[.\s](?=\d{3}\b)/g,'$1').replace(/(\d+)\s*mille\b/g,(m,n)=>String(n*1000));for(const[k,v]of Object.entries(_EMP_NB))s=s.replace(new RegExp('\\b'+k+' mille\\b','g'),String(v*1000));s=s.replace(/\bmille\b/g,'1000');const m=s.match(/\d+(?:[.,]\d+)?/);if(m)return Number(m[0].replace(',','.'));for(const[k,v]of Object.entries(_EMP_NB))if(new RegExp('\\b'+k+'\\b').test(s))return v;return null;}
 function _empBoutique(t){
   const cle={B1:['rahma'],B2:['rayan'],B3:['amana','al amana']};
   for(const b of BTQS()){if((cle[b]||[]).some(k=>t.includes(k)))return b;const n=_empNorm(getBName(b)).split(' ').filter(w=>w.length>=4&&w!=='telecom')[0];if(n&&t.includes(n))return b;}
@@ -8951,7 +8951,8 @@ function empComprendre(texte){
       resume:'🔄 Transférer <b>'+q+' × '+escapeHtml(p.nom)+'</b> de '+escapeHtml(getBName(bS))+' ('+sB(p,bS)+') vers '+escapeHtml(getBName(bD))+' ('+sB(p,bD)+')'}};
   }
   // Ajouter du stock (réception)
-  if(/^(ajoute|ajouter|recu|j ai recu|nous avons recu|reception|rentre|mets?|entre)\b/.test(t)&&_empNombre(t)&&!/client|depense|rappel|prix/.test(t)){
+  const _recuClient=(()=>{const m=t.match(/^(?:j ai recu|on a recu|nous avons recu|recu)\s+[\d\s.]+(?:mille)?\s*(?:f|fcfa|francs?)?\s+(?:de|d|du client)\s+(.+)$/);return !!(m&&(DB.clients||[]).some(c=>c&&_clientCorrespond(c,m[1])));})();
+  if(/^(ajoute|ajouter|recu|j ai recu|nous avons recu|reception|rentre|mets?|entre)\b/.test(t)&&_empNombre(t)&&!/client|depense|rappel|prix/.test(t)&&!_recuClient){
     if(!_empPeutStock())return {rep:'⛔ Seul l\'administrateur ou une personne autorisée peut ajouter du stock.'};
     const q=_empNombre(t);const b=_empBoutique(t)||session.boutique||'B1';
     const reste=t.replace(/^(ajoute|ajouter|recu|j ai recu|nous avons recu|reception|rentre|mets?|entre)\b/,'').replace(/\b(a|chez|pour|dans)\s+(rahma|rayane|al amana|amana)\b/g,'').replace(/\b(rahma|rayane|al amana|amana)\b/g,'');
@@ -8998,12 +8999,19 @@ function empComprendre(texte){
     const modeDe=x=>{for(const[k,v]of Object.entries(MODES))if(new RegExp('\\b'+k+'\\b').test(x))return v;return 'especes';};
     let nomCl=null,montant=null,tout=false,avance=false;
     let m;
-    if((m=t.match(/^(?:solde|solder|regle|regler) (?:la |sa )?(?:dette|creance|credit) (?:de |d )?(.+)$/))||(m=t.match(/^(.+?) (?:solde|a solde|regle|a regle) (?:sa |toute sa |la )?(?:dette|creance|credit)/))){nomCl=m[1];tout=true;}
-    else if((m=t.match(/^(.+?) (?:a |vient de |m a )?(?:paye|verse|donne|regle|rembourse|envoye)\s+(\d[\d\s]*)/))){nomCl=m[1];montant=Number(m[2].replace(/\s/g,''));}
+    let tN=t;for(const[k,v]of Object.entries(_EMP_NB))tN=tN.replace(new RegExp('\\b'+k+' mille\\b','g'),String(v*1000));
+    tN=tN.replace(/(\d)[.\s](?=\d{3}\b)/g,'$1').replace(/(\d+)\s*mille\b/g,(x,n)=>String(n*1000)).replace(/(\d+)\s*(?:f|fcfa|francs?)\b/g,'$1');
+    const NB='(\\d+)';
+    if((m=t.match(/^(?:solde|solder|regle|regler) (?:la |sa )?(?:dette|creance|credit) (?:de |d |du client |de la cliente )?(.+)$/))||(m=t.match(/^(.+?) (?:solde|a solde|regle|a regle|a tout paye|a paye tout|a tout rembourse|a paye sa dette|a paye toute sa dette|paye sa dette|a rembourse sa dette)\b/))){nomCl=m[1];tout=true;}
+    else if((m=tN.match(new RegExp('^(?:j ai recu|on a recu|recu|encaisse|encaisser)\\s+'+NB+'\\s+(?:de|du client|de la part de|d)\\s+(.+)$')))){montant=+m[1];nomCl=m[2];}
+    else if((m=tN.match(new RegExp('^(?:paye|payer|paiement|verse|versement|regle|reglement)\\s+'+NB+'\\s+(?:de|pour|par|d)?\\s*(.+)$')))){montant=+m[1];nomCl=m[2];}
+    else if((m=tN.match(new RegExp('^(.+?)\\s+'+NB+'\\s+(?:paye|verse|recu|regle|donne)\\b')))){nomCl=m[1];montant=+m[2];}
+    else if((m=tN.match(/^(.+?) (?:a |vient de |m a |nous a |me |nous )?(?:paye|payer|verse|donne|regle|rembourse|envoye|depose|apporte)\s+(?:de |la somme de )?(\d+)/))){nomCl=m[1];montant=Number(m[2]);}
+    else if((m=tN.match(/^(.+?) (?:a |vient de )(?:paye|verse|rembourse)$/))&&(DB.clients||[]).some(c=>c&&_clientCorrespond(c,m[1]))){nomCl=m[1];}
     else if((m=t.match(/^(?:paiement|versement|remboursement|avance|acompte)\s+(?:de\s+)?(\d[\d\s]*)\s*(?:f|fcfa|francs?)?\s+(?:de|pour|d)\s+(.+)$/))){montant=Number(m[1].replace(/\s/g,''));nomCl=m[2];avance=/^(avance|acompte)/.test(t);}
     else if((m=t.match(/^(?:avance|acompte)\s+(?:de\s+)?(.+?)\s+(\d[\d\s]*)/))){nomCl=m[1];montant=Number(m[2].replace(/\s/g,''));avance=true;}
     if(nomCl){
-      nomCl=nomCl.replace(/\b(en|par|avec)?\s*(wave|orange money|orange|om|carte|especes|espece|cash|liquide|free money|free)\b/g,'').replace(/\b(f|fcfa|francs?)\b/g,'').replace(/^(le client|la cliente|client|cliente)\s+/,'').trim();
+      nomCl=nomCl.replace(/\b(en|par|avec)?\s*(wave|orange money|orange|om|carte|especes|espece|cash|liquide|free money|free)\b/g,'').replace(/\b(f|fcfa|francs?)\b/g,'').replace(/^(le client|la cliente|client|cliente|mr|mme|monsieur|madame)\s+/,'').replace(/\s+(sur|pour) (sa |la )?(dette|creance|credit)$/,'').replace(/\s+(aujourd hui|ce matin|tout a l heure)$/,'').trim();
       const cands=(DB.clients||[]).filter(c=>c&&_clientCorrespond(c,nomCl));
       if(!cands.length)return {rep:'Je ne trouve pas le client « '+escapeHtml(nomCl)+' ». Vérifiez son nom ou cherchez-le dans 👥 Clients.'};
       if(cands.length>1&&!cands.some(c=>_norm(c.nom)===_norm(nomCl)))return {rep:'Plusieurs clients correspondent : '+cands.slice(0,6).map(c=>'<b>'+escapeHtml(c.nom)+'</b>'+(c.tel?' ('+escapeHtml(c.tel)+')':'')).join(', ')+'. Précisez le nom complet.'};
