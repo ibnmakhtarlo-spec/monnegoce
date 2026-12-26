@@ -189,6 +189,19 @@ tbody tr:hover{background:var(--surf2);}
 .voix-chips button{background:var(--surf2);border:1px solid var(--border2);color:var(--text2);font-family:var(--font);font-size:10.5px;border-radius:14px;padding:4px 9px;cursor:pointer;}
 .voix-chips button:hover{color:var(--text);border-color:var(--purple);}
 /* Couleur d'identité des boutiques: Rahma (B1) = orange, Rayane (B2) = bleu */
+.emp-msg{max-width:88%;padding:8px 11px;border-radius:12px;font-size:12px;line-height:1.45;margin-bottom:7px;word-wrap:break-word;}
+.emp-bot{background:var(--surf2);border:1px solid var(--border);align-self:flex-start;}
+.emp-moi{background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;align-self:flex-end;}
+.emp-msg a{color:var(--gold);}
+#emp-panel{position:fixed;right:16px;bottom:16px;width:380px;max-width:calc(100vw - 20px);height:560px;max-height:calc(100vh - 30px);background:var(--surf);border:1px solid var(--border2);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.45);display:none;flex-direction:column;z-index:1200;overflow:hidden;}
+#emp-panel.open{display:flex;}
+.emp-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;font-weight:800;font-size:13px;}
+#emp-fil{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;}
+.emp-chips{display:flex;gap:5px;flex-wrap:wrap;padding:6px 10px;border-top:1px solid var(--border);}
+.emp-chips button{background:var(--surf2);border:1px solid var(--border2);color:var(--text);border-radius:999px;padding:5px 10px;font-size:11px;cursor:pointer;font-family:var(--font);}
+.emp-saisie{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--border);}
+.emp-saisie input{flex:1;min-width:0;background:var(--surf2);border:1px solid var(--border2);border-radius:8px;padding:9px;color:var(--text);font-family:var(--font);font-size:12px;outline:none;}
+@media(max-width:600px){#emp-panel{right:6px;left:6px;width:auto;bottom:6px;height:75vh;}}
 .bB1{background:rgba(249,115,22,.15);color:var(--orange);font-weight:700;} .bB3{background:rgba(16,185,129,.15);color:var(--green);font-weight:700;} .bB2{background:rgba(59,130,246,.15);color:var(--blue);font-weight:700;}
 [data-boutique="B1"]{--bcol:var(--orange);} [data-boutique="B2"]{--bcol:var(--blue);} [data-boutique="B3"]{--bcol:var(--green);}
 [data-boutique] .topbar{box-shadow:inset 0 3px 0 var(--bcol);}
@@ -805,6 +818,7 @@ canvas.chart-canvas{display:block;width:100%!important;}
       <div class="pos-left">
         <div style="display:flex;gap:6px;align-items:stretch;">
           <input class="srch" style="flex:1;min-width:0" placeholder="🔍 Produit, référence, code-barres..." id="pos-srch" oninput="renderGridDiffere()" onkeydown="posSrchEntree(event)" title="Astuce : tapez 5* puis touchez un produit pour en ajouter 5">
+          <button class="btn btn-ghost pos-voix-btn" id="pos-cloture-btn" onclick="cloturerCaisse(session.caisse)" title="Clôturer la caisse (fin de journée)" aria-label="Clôturer la caisse">🏁</button>
           <button class="btn btn-blue pos-voix-btn" id="pos-scan-btn" onclick="openScanner({rafale:true})" title="Scanner les articles avec la caméra : chaque code scanné va dans le panier" aria-label="Scanner les articles">📷</button>
           <button class="btn btn-purple pos-voix-btn" id="pos-voix-btn" onclick="dicterVente()" title="Dicter la vente : « 2 câbles type C et une pochette pour Moussa, en Wave »">🎤</button>
         </div>
@@ -4065,6 +4079,7 @@ function startApp(){
     onFbAuthReady(()=>setTimeout(()=>{try{diffuserAlertesSecuriteEnAttente();}catch(e){}},600));
     if(session.user?.role==='admin')onFbAuthReady(()=>setTimeout(()=>{try{ecouterAlertesSecurite();}catch(e){}},900));
     if(session.user?.role==='admin')setTimeout(()=>{try{surveillerRapportDuSoir();}catch(e){}},3000);
+    try{empDemarrer();}catch(e){console.error('assistant:',e);}
     // Boutique 3 : à chaque connexion de l'administrateur (pas seulement la première de la page)
     if(session.user?.role==='admin')[6000,20000,60000].forEach(d=>setTimeout(()=>{try{creerBoutique3();publierBoutiques();}catch(e){console.error('boutique 3:',e);}},d));
     if(session.user?.role==='admin'&&!window._chargesAutoOk){window._chargesAutoOk=true;
@@ -4261,6 +4276,7 @@ function logout(){
   // la fermer couperait la synchronisation en cours. L'écran reste verrouillé.
   _codeSession=null;
   const cb=document.getElementById('chat-bubble');if(cb)cb.style.display='none';
+  try{const ef=document.getElementById('emp-fab');if(ef)ef.style.display='none';empFermer();_empMsgs=[];const fil=document.getElementById('emp-fil');if(fil)fil.innerHTML='';}catch(e){}
   const cp=document.getElementById('chat-popup');if(cp)cp.style.display='none';
   setTimeout(()=>{session={user:null,boutique:'B1',caisse:'C1'};cart=[];document.body.classList.remove('role-admin');document.getElementById('app').style.display='none';document.getElementById('login-screen').style.display='flex';['l-id','l-pwd'].forEach(id=>document.getElementById(id).value='');},600);
 }
@@ -8506,7 +8522,7 @@ function toggleUser(id){const u=DB.users.find(x=>x.id===id);u.actif=!u.actif;u._
 // ══ CONFIG CAISSES ══
 function renderCaissesConfig(){
   const html=DB.caisses.map(c=>{const ventes=DB.factures.filter(f=>f.caisse===c.id);const ca=ventes.reduce((s,f)=>s+f.total,0);const vJour=ventes.filter(f=>f.date.startsWith(today())).reduce((s,f)=>s+f.total,0);
-    return`<div class="boutiqueSection" style="margin-bottom:11px;"><div class="boutiqueSectionHdr"><h3>💰 ${c.nom}</h3><div style="display:flex;gap:5px;align-items:center;"><span class="badge bgr">${c.boutique==='all'?'Toutes':getBName(c.boutique)}</span>${c.responsable?`<span class="badge bb">${c.responsable}</span>`:''}<button class="btn btn-ghost btn-xs" onclick="editCaisse('${c.id}')">✏️</button><button class="btn btn-red btn-xs" onclick="delCaisse('${c.id}')">🗑</button></div></div><div style="padding:11px 14px;display:grid;grid-template-columns:repeat(4,1fr);gap:9px;"><div class="mini-kpi"><div class="mk-label">ID</div><div class="mk-val mk-bl" style="font-size:13px;">${c.id}</div></div><div class="mini-kpi"><div class="mk-label">Fond</div><div class="mk-val mk-g" style="font-size:12px;">${fmt(c.fond||0)}</div></div><div class="mini-kpi"><div class="mk-label">CA aujourd'hui</div><div class="mk-val mk-gr" style="font-size:12px;">${fmt(vJour)}</div></div><div class="mini-kpi"><div class="mk-label">CA total</div><div class="mk-val mk-g" style="font-size:12px;">${fmt(ca)}</div></div></div></div>`;
+    return`<div class="boutiqueSection" style="margin-bottom:11px;"><div class="boutiqueSectionHdr"><h3>💰 ${c.nom}</h3><div style="display:flex;gap:5px;align-items:center;"><span class="badge bgr">${c.boutique==='all'?'Toutes':getBName(c.boutique)}</span>${c.responsable?`<span class="badge bb">${c.responsable}</span>`:''}<button class="btn btn-ghost btn-xs" onclick="editCaisse('${c.id}')">✏️</button><button class="btn btn-gold btn-xs" onclick="cloturerCaisse('${c.id}')" title="Clôturer cette caisse">🏁 Clôturer</button><button class="btn btn-red btn-xs" onclick="delCaisse('${c.id}')">🗑</button></div></div><div style="padding:11px 14px;display:grid;grid-template-columns:repeat(4,1fr);gap:9px;"><div class="mini-kpi"><div class="mk-label">ID</div><div class="mk-val mk-bl" style="font-size:13px;">${c.id}</div></div><div class="mini-kpi"><div class="mk-label">Fond</div><div class="mk-val mk-g" style="font-size:12px;">${fmt(c.fond||0)}</div></div><div class="mini-kpi"><div class="mk-label">CA aujourd'hui</div><div class="mk-val mk-gr" style="font-size:12px;">${fmt(vJour)}</div></div><div class="mini-kpi"><div class="mk-label">CA total</div><div class="mk-val mk-g" style="font-size:12px;">${fmt(ca)}</div></div></div></div>`;
   }).join('');
   document.getElementById('caisses-list').innerHTML=html||`<div class="empty"><div class="ei">💰</div>Aucune caisse</div>`;
 }
@@ -8758,6 +8774,414 @@ function renderRapports(){
 }
 
 
+
+
+// ══════════════════════════════════════════════════════════════════════
+// 👔 ASSISTANT EMPLOYÉ : exécute des tâches sur ordre (après confirmation),
+// rappelle ce qu'il faut faire, et forme sur le logiciel. Gratuit, sans internet
+// (la clé API, si elle existe, l'aide seulement à comprendre les phrases difficiles).
+// ══════════════════════════════════════════════════════════════════════
+let _empAction=null;            // action en attente de confirmation
+let _empMsgs=[];                // conversation affichée
+const EMP_PAGES={caisse:['caisse','pos','vente','vendre'],factures:['facture'],devis:['devis','proforma'],retours:['retour'],depenses:['depense'],
+  produits:['produit','article'],clients:['client'],creances:['creance','dette','credit'],'ventes-jour':['ventes du jour','ventes jour'],
+  dashboard:['tableau de bord'],benefice:['benefice'],inventaire:['inventaire'],mouvements:['mouvement'],comparaison:['comparaison'],
+  rapports:['rapport'],tresorerie:['tresorerie'],parametres:['parametre','reglage'],users:['utilisateur','employe'],
+  fournisseurs:['fournisseur'],commandes:['commander','commande'],attente:['attente'],agenda:['agenda'],salaires:['salaire'],
+  'top-ventes':['meilleures ventes','top ventes'],primes:['prime'],'ia-centre':['centre ia'],chat:['chat'],accueil:['accueil']};
+const EMP_NOMS_PAGES={caisse:'la Caisse',factures:'les Factures',devis:'Devis / Proforma',retours:'les Retours',depenses:'les Dépenses',produits:'les Produits',
+  clients:'les Clients',creances:'les Créances','ventes-jour':'les Ventes du jour',dashboard:'le Tableau de bord',benefice:'le Bénéfice',inventaire:"l'Inventaire",
+  mouvements:'les Mouvements de stock',comparaison:'la Comparaison',rapports:'les Rapports',tresorerie:'la Trésorerie',parametres:'les Paramètres',
+  users:'les Utilisateurs',fournisseurs:'les Fournisseurs',commandes:'À commander',attente:'les ventes en attente',agenda:"l'Agenda",salaires:'les Salaires',
+  'top-ventes':'les Meilleures ventes',primes:'les Primes','ia-centre':'le Centre IA',chat:'le Chat',accueil:"l'Accueil"};
+
+// ── Formation : guides pas à pas, avec « Me montrer » ──
+const EMP_GUIDES={
+  vente:{t:'Faire une vente à la caisse',mots:['vente','vendre','caisse','panier'],page:'caisse',etapes:[
+    'Ouvrez 🛒 Caisse / POS.','Touchez les produits, tapez leur nom dans la recherche, ou appuyez sur 📷 pour scanner les codes-barres.',
+    'Vérifiez les quantités et les prix dans le panier.','Choisissez le client (ou laissez « Client »), puis le mode de paiement : espèces, Wave, Orange Money, crédit…',
+    'Appuyez sur ✅ Valider & Encaisser. Le stock baisse tout seul et le ticket peut s\'imprimer.']},
+  attente:{t:'Mettre une vente en attente',mots:['attente','pas encore paye','brouillon'],page:'caisse',etapes:[
+    'Préparez le panier comme pour une vente.','Appuyez sur 📋 Mettre en attente (pas encore payé).','Quand le client revient : menu 📋 En Attente → ✅ Encaisser.']},
+  facture:{t:'Créer une facture',mots:['facture'],page:'factures',etapes:[
+    'Ouvrez 🧾 Factures, puis + Nouvelle.','Choisissez le client, cherchez chaque produit et appuyez sur + Ajouter.',
+    'Vérifiez le total et le mode de paiement.','Appuyez sur ✅ Créer la Facture. Vous pouvez ensuite l\'imprimer ou l\'envoyer en PDF.']},
+  sansstock:{t:'Facture sans stock (service, réparation)',mots:['sans stock','reparation','service'],page:'factures',etapes:[
+    'Ouvrez 🧾 Factures.','Appuyez sur 📝 Facture sans stock.','Ajoutez les lignes (+ Ligne libre pour un service), puis ✅ Créer la Facture. Le stock ne bouge pas.']},
+  proforma:{t:'Faire une facture proforma ou un devis',mots:['proforma','devis'],page:'devis',etapes:[
+    'Ouvrez 📋 Devis / Proforma.','Appuyez sur + Facture proforma (ou + Devis).','Ajoutez les produits, puis 💾 Enregistrer et voir.',
+    'Envoyez-la avec 📤 Envoyer au client. Si le client paie : 🛒 Encaisser.']},
+  retour:{t:'Enregistrer un retour',mots:['retour','rembourse','rendu'],page:'retours',etapes:[
+    'Ouvrez ↩️ Retours, puis + Nouveau.','Choisissez la facture et le produit rendu, et la quantité.','💾 Enregistrer : le stock remonte. Si la vente était à crédit, la dette du client baisse.']},
+  transfert:{t:'Transférer du stock entre boutiques',mots:['transfert','transferer','envoyer du stock'],page:'produits',action:()=>openTransfertStock(),etapes:[
+    'Menu 🔄 Transfert Stock.','Choisissez le sens (ex. Rahma → Al Amana).','Cherchez le produit, tapez la quantité.','🔄 Effectuer le transfert.']},
+  reception:{t:'Recevoir de la marchandise (ajouter du stock)',mots:['reception','arrivage','ajouter du stock','recevoir','marchandise'],page:'produits',etapes:[
+    'Ouvrez 📦 Produits, puis 📥 Réception.','Scannez ou cherchez chaque produit reçu et tapez la quantité.','✅ Valider la réception : le stock de votre boutique augmente.',
+    'Astuce : vous pouvez aussi me dire « ajoute 20 câble type C à Rahma ».']},
+  produit:{t:'Ajouter un nouveau produit',mots:['nouveau produit','ajouter un produit','creer un produit','ajouter produit'],page:'produits',etapes:[
+    'Ouvrez 📦 Produits, puis + Ajouter.','Tapez le nom, la catégorie, le prix de vente et le prix d\'achat.','Scannez son code-barres si il en a un.','💾 Enregistrer.']},
+  client:{t:'Ajouter un client',mots:['ajouter un client','nouveau client','creer un client'],page:'clients',etapes:[
+    'Ouvrez 👥 Clients, puis + Ajouter.','Tapez son nom et son numéro (le logiciel refuse un numéro déjà enregistré).','Enregistrez. Astuce : dites-moi « crée le client Moussa 77 123 45 67 ».']},
+  credit:{t:'Encaisser le paiement d\'une dette',mots:['dette','creance','paiement credit','solder','payer sa dette'],page:'creances',etapes:[
+    'Ouvrez 💳 Créances.','Sur la ligne du client : 💳 Partiel (une partie) ou ✅ Solder (tout).','Choisissez le mode (espèces, Wave…), puis ✅ Confirmer le paiement.']},
+  depense:{t:'Enregistrer une dépense',mots:['depense'],page:'depenses',etapes:[
+    'Ouvrez 💸 Dépenses, puis + Nouvelle.','Tapez le libellé, le montant et la catégorie.','Enregistrez. Astuce : dites-moi « dépense 2000 transport ».']},
+  cloture:{t:'Clôturer la caisse le soir',mots:['cloture','cloturer','fermer la caisse','fin de journee'],page:'caisse',etapes:[
+    'Le soir, avant de fermer, comptez les espèces.','Appuyez sur 🏁 Clôturer la caisse (dans la Caisse, en haut).','Tapez les espèces comptées : le logiciel montre s\'il y a un écart.',
+    'Astuce : dites-moi « clôture la caisse ».']},
+  inventaire:{t:'Faire l\'inventaire',mots:['inventaire','compter le stock'],page:'inventaire',etapes:[
+    'Ouvrez 📦 Inventaire.','Comptez les produits et comparez avec la colonne de votre boutique.','Corrigez une quantité fausse dans Produits ✏️ (chaque correction est notée dans les Mouvements).']},
+  employe:{t:'Créer le compte d\'un employé',mots:['employe','utilisateur','compte','code'],page:'users',etapes:[
+    'Ouvrez 🔐 Utilisateurs & Rôles, puis + Ajouter Utilisateur.','Choisissez son rôle, sa boutique et sa caisse.','Ensuite 🔑 Créer le code, et donnez-lui son code.']},
+  etiquette:{t:'Imprimer des étiquettes codes-barres',mots:['etiquette','code barre','code-barre'],page:'produits',etapes:[
+    'Ouvrez 📦 Produits.','Appuyez sur 🖨️ Étiquettes.','Choisissez les produits et le nombre, puis imprimez.']},
+  rapport:{t:'Voir le rapport et les ventes du jour',mots:['rapport','ventes du jour','chiffre'],page:'ventes-jour',etapes:[
+    'Ouvrez 📅 Ventes du Jour : total, par boutique et par vendeur.','Pour une autre période : 📈 Rapports.','Ou demandez-moi « combien j\'ai vendu aujourd\'hui ».']}
+};
+
+// ── Outils de compréhension ──
+function _empNorm(s){return _norm(String(s||'')).replace(/[’']/g,' ').replace(/\s+/g,' ').trim();}
+const _EMP_NB={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,quinze:15,vingt:20,trente:30,cinquante:50,cent:100};
+function _empNombre(s){s=String(s||'').replace(/(\d)\s+(?=\d{3}\b)/g,'$1');const m=s.match(/\d+(?:[.,]\d+)?/);if(m)return Number(m[0].replace(',','.'));for(const[k,v]of Object.entries(_EMP_NB))if(new RegExp('\\b'+k+'\\b').test(s))return v;return null;}
+function _empBoutique(t){
+  const cle={B1:['rahma'],B2:['rayan'],B3:['amana','al amana']};
+  for(const b of BTQS()){if((cle[b]||[]).some(k=>t.includes(k)))return b;const n=_empNorm(getBName(b)).split(' ').filter(w=>w.length>=4&&w!=='telecom')[0];if(n&&t.includes(n))return b;}
+  return null;
+}
+function _empProduit(txt){
+  const q=_empNorm(txt).replace(/\b(de|du|des|le|la|les|a|au|aux|chez|pour|dans|a la|boutique|piece|pieces|unite|unites)\b/g,' ').replace(/\d+/g,' ').replace(/\s+/g,' ').trim();
+  if(!q)return [];
+  const mots=q.split(' ').filter(w=>w.length>=2&&!['rahma','rayane','amana','al','telecom'].includes(w));
+  if(!mots.length)return [];
+  const sc=p=>{const n=_empNorm(p.nom+' '+(p.ref||''));let s=0;mots.forEach(m=>{if(n.includes(m))s+=m.length;else if(m.length>3&&n.includes(m.slice(0,-1)))s+=m.length-1;});return s;};
+  const tot=mots.reduce((s,m)=>s+m.length,0);
+  return (DB.produits||[]).map(p=>({p,s:sc(p)})).filter(x=>x.s>=Math.max(3,tot*0.6)).sort((a,b)=>b.s-a.s||a.p.nom.length-b.p.nom.length).map(x=>x.p);
+}
+function _empDate(t){
+  // « demain à 10h », « aujourd'hui 18h30 », « lundi », « dans 2 heures », « le 5 », « ce soir »
+  const now=new Date();let d=new Date(now);let heureDonnee=false;
+  const mDans=t.match(/dans (\d+|une|un|deux|trois) (minute|min|heure|h|jour)/);
+  if(mDans){const n=_empNombre(mDans[1])||1;if(/^min/.test(mDans[2]))d=new Date(now.getTime()+n*60000);else if(/^h/.test(mDans[2]))d=new Date(now.getTime()+n*3600000);else d.setDate(d.getDate()+n);return {d,heureDonnee:true};}
+  if(/apres.?demain/.test(t))d.setDate(d.getDate()+2);else if(/\bdemain\b/.test(t))d.setDate(d.getDate()+1);
+  const jours=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+  jours.forEach((j,i)=>{if(new RegExp('\\b'+j+'\\b').test(t)){let k=(i-now.getDay()+7)%7;if(k===0)k=7;d=new Date(now);d.setDate(now.getDate()+k);}});
+  const mLe=t.match(/\ble (\d{1,2})(?:\/(\d{1,2}))?\b(?! ?h)/);if(mLe){const j=+mLe[1];if(j>=1&&j<=31){d.setDate(j);if(mLe[2])d.setMonth(+mLe[2]-1);if(d<now&&!mLe[2])d.setMonth(d.getMonth()+1);}}
+  const mH=t.match(/\b(\d{1,2})\s?(?:h|heures?)\s?(\d{2})?\b/);
+  if(mH){d.setHours(+mH[1],+(mH[2]||0),0,0);heureDonnee=true;}
+  else if(/ce soir|le soir/.test(t)){d.setHours(19,0,0,0);heureDonnee=true;}
+  else if(/ce matin|le matin/.test(t)){d.setHours(9,0,0,0);heureDonnee=true;}
+  else if(/midi/.test(t)){d.setHours(12,0,0,0);heureDonnee=true;}
+  else d.setHours(9,0,0,0);
+  if(d<now&&!/demain|jours?|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|le \d/.test(t)&&heureDonnee)d.setDate(d.getDate()+1);
+  return {d,heureDonnee};
+}
+const _empChef=()=>session.user?.role==='admin'||session.user?.role==='superviseur';
+function _empPeutStock(){return _empChef()||hasPerm('transfert')||hasPerm('stock');}
+
+// ── Comprendre un ordre → réponse ou action à confirmer ──
+function empComprendre(texte){
+  const brut=String(texte||'').trim();const t=_empNorm(brut);
+  if(!t)return null;
+  // Aide
+  if(/^(aide|help|\?|que sais.?tu faire|tu sais faire quoi|que peux.?tu faire|qu est.?ce que tu (sais|peux) faire)/.test(t))
+    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches »<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »'};
+  // Formation
+  if(/(comment|apprend|forme|formation|explique|montre.?moi|c est quoi|tuto|je veux savoir|aide.?moi a)/.test(t)){
+    const g=Object.entries(EMP_GUIDES).map(([k,g])=>({k,g,s:g.mots.filter(m=>new RegExp('(^|\\s)'+_empNorm(m)+'(s|r|e)?(\\s|$)').test(t)).reduce((a,m)=>a+m.length,0)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s)[0];
+    if(g)return {guide:g.k};
+    if(/(forme|apprend|formation|tuto)/.test(t))return {rep:'Je peux vous former sur : '+Object.entries(EMP_GUIDES).map(([k,g])=>'<a href="#" onclick="empGuide(\''+k+'\');return false">'+escapeHtml(g.t)+'</a>').join(' · ')};
+  }
+  // Rappels / tâches
+  if(/^(mes taches|taches|a faire|qu est.?ce que je dois faire|programme|mon programme|que dois.?je faire|rappels?)$/.test(t)||/(mes taches|ce que je dois faire|taches du jour|a faire aujourd)/.test(t))
+    return {taches:true};
+  if(/(rappelle|rappel|n oublie|noublie|fais.?moi penser|pense a|note que|note :)/.test(t)){
+    const {d,heureDonnee}=_empDate(t);
+    let titre=brut.replace(/^(rappelle[- ]?moi|rappelle[- ]?nous|fais[- ]moi penser|n'?oublie pas|noublie pas|pense à|pense a|rappel|note que|note)\s*(?:(?:de|que)\s+|d['’]|qu['’]|:\s*)?/i,'')
+      .replace(/\b(demain|aujourd'hui|aujourdhui|après-demain|apres-demain|ce soir|ce matin|à midi|a midi|dans \S+ (minutes?|min|heures?|h|jours?)|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/gi,'')
+      .replace(/(?:(?:^|\s)(?:à|a|vers)\s+)?\b\d{1,2}\s?(?:h|heures?)(?:\s?\d{2})?\b/gi,' ').replace(/(?:^|\s)(?:à|a|vers)\s+midi\b/gi,' ').replace(/\ble \d{1,2}(\/\d{1,2})?\b/gi,'').replace(/\s+/g,' ').trim().replace(/^(?:de\s+|d['’]|que\s+|à\s+|a\s+)/i,'').trim();
+    if(!titre)titre='Rappel';
+    titre=titre.charAt(0).toUpperCase()+titre.slice(1);
+    return {action:{type:'rappel',titre,date:d.toISOString(),
+      resume:'⏰ Rappel « '+escapeHtml(titre)+' » le <b>'+d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})+(heureDonnee?' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):' à 9h')+'</b>'}};
+  }
+  // Navigation
+  const mOuv=t.match(/^(ouvre|ouvrir|va (a|aux|dans|sur)|aller (a|aux)|montre|affiche|emmene.?moi (a|aux))\s*(la|le|les|l)?\s*(.+)$/);
+  if(mOuv&&!/comment/.test(t)){
+    const cible=mOuv[mOuv.length-1];
+    if(/transfert/.test(cible))return {nav:'transfert'};
+    const p=Object.entries(EMP_PAGES).find(([k,ms])=>ms.some(m=>cible.includes(m)));
+    if(p)return {nav:p[0]};
+  }
+  // Clôture
+  if(/(cloture|cloturer|fermer) (la |ma )?caisse|fais la cloture/.test(t)){
+    const cid=session.caisse||DB.caisses.find(c=>c.boutique===session.boutique)?.id;
+    if(!cid)return {rep:'Je ne trouve pas votre caisse. Connectez-vous avec une caisse.'};
+    const c=DB.caisses.find(x=>x.id===cid);
+    return {action:{type:'cloture',caisse:cid,resume:'🏁 Clôturer <b>'+escapeHtml(c?.nom||cid)+'</b> pour aujourd\'hui (je vous demanderai les espèces comptées).'}};
+  }
+  // Transfert
+  if(/(transfere|transferer|transfert|envoie|envoyer|deplace)/.test(t)&&/\bde\b|\bdepuis\b/.test(t)&&/\b(a|vers|chez|pour)\b/.test(t)){
+    if(!_empPeutStock())return {rep:'⛔ Seul l\'administrateur ou une personne autorisée peut transférer du stock.'};
+    const q=_empNombre(t)||0;
+    const mSrc=t.match(/\b(?:de|depuis)\s+(rahma|rayane|al amana|amana)/),mDst=t.match(/\b(?:a|vers|chez|pour)\s+(rahma|rayane|al amana|amana)/);
+    const bS=mSrc?_empBoutique(mSrc[1]):null,bD=mDst?_empBoutique(mDst[1]):null;
+    const reste=t.replace(/\b(transfere|transferer|transfert|envoie|envoyer|deplace)\b/,'').replace(/\b(?:de|depuis|a|vers|chez|pour)\s+(rahma|rayane|al amana|amana)\b/g,'');
+    const ps=_empProduit(reste);
+    if(!q||!bS||!bD||bS===bD)return {rep:'Dites-moi la quantité, le produit et les deux boutiques. Exemple : « transfère 5 câble type C de Rahma à Al Amana ».'};
+    if(!ps.length)return {rep:'Je ne trouve pas ce produit. Essayez avec un autre mot de son nom.'};
+    if(ps.length>1&&ps[0].nom.length!==ps[1].nom.length&&false){}
+    const p=ps[0];
+    if(sB(p,bS)<q)return {rep:'⚠️ Stock insuffisant : '+escapeHtml(p.nom)+' n\'a que <b>'+sB(p,bS)+'</b> chez '+escapeHtml(getBName(bS))+'.'};
+    return {action:{type:'transfert',pid:p.id,q,bS,bD,autres:ps.slice(1,4).map(x=>x.nom),
+      resume:'🔄 Transférer <b>'+q+' × '+escapeHtml(p.nom)+'</b> de '+escapeHtml(getBName(bS))+' ('+sB(p,bS)+') vers '+escapeHtml(getBName(bD))+' ('+sB(p,bD)+')'}};
+  }
+  // Ajouter du stock (réception)
+  if(/^(ajoute|ajouter|recu|j ai recu|nous avons recu|reception|rentre|mets?|entre)\b/.test(t)&&_empNombre(t)&&!/client|depense|rappel|prix/.test(t)){
+    if(!_empPeutStock())return {rep:'⛔ Seul l\'administrateur ou une personne autorisée peut ajouter du stock.'};
+    const q=_empNombre(t);const b=_empBoutique(t)||session.boutique||'B1';
+    const reste=t.replace(/^(ajoute|ajouter|recu|j ai recu|nous avons recu|reception|rentre|mets?|entre)\b/,'').replace(/\b(a|chez|pour|dans)\s+(rahma|rayane|al amana|amana)\b/g,'').replace(/\b(rahma|rayane|al amana|amana)\b/g,'');
+    const ps=_empProduit(reste);
+    if(!ps.length)return {rep:'Je ne trouve pas ce produit. Si c\'est un nouveau produit, créez-le d\'abord dans 📦 Produits → + Ajouter.'};
+    const p=ps[0];
+    return {action:{type:'stock',pid:p.id,q,b,autres:ps.slice(1,4).map(x=>x.nom),
+      resume:'📥 Ajouter <b>'+q+' × '+escapeHtml(p.nom)+'</b> au stock de '+escapeHtml(getBName(b))+' ('+sB(p,b)+' → '+(sB(p,b)+q)+')'}};
+  }
+  // Prix
+  const mPrix=t.match(/(?:change|changer|mets?|met|modifie)?\s*(?:le )?prix (?:de |du |des |d )?(.+?)\s+(?:a|=|:)?\s*(\d[\d\s]*)\s*(?:f|fcfa|francs?)?$/);
+  if(mPrix){
+    if(session.user?.role!=='admin')return {rep:'⛔ Seul l\'administrateur peut changer un prix.'};
+    const ps=_empProduit(mPrix[1]);const prix=Number(mPrix[2].replace(/\s/g,''));
+    if(!ps.length)return {rep:'Je ne trouve pas ce produit.'};
+    const p=ps[0];
+    const perte=Number(p.achat)>0&&prix<Number(p.achat);
+    return {action:{type:'prix',pid:p.id,prix,autres:ps.slice(1,4).map(x=>x.nom),
+      resume:'🏷️ Prix de <b>'+escapeHtml(p.nom)+'</b> : '+fmt(p.prix)+' → <b>'+fmt(prix)+'</b>'+(perte?'<br><span style="color:var(--red)">⚠️ En dessous du prix d\'achat ('+fmt(p.achat)+') : vente à perte.</span>':'')}};
+  }
+  // Créer un client
+  const mCl=brut.match(/^(?:cr[ée]e|cr[ée]er|ajoute|ajouter|enregistre|nouveau)\s+(?:le |un |une |la )?(?:nouveau )?client(?:e)?\s+(.+)$/i);
+  if(mCl){
+    const tel=(mCl[1].match(/(\+?\d[\d\s]{6,})/)||[])[1]||'';
+    const nom=mCl[1].replace(tel,'').replace(/\s+/g,' ').trim();
+    if(!nom)return {rep:'Donnez-moi le nom du client. Exemple : « crée le client Moussa Diop 77 123 45 67 ».'};
+    const k=_telCle(tel);const deja=k&&(DB.clients||[]).find(c=>_telCle(c.tel)===k);
+    if(deja)return {rep:'⚠️ Ce numéro est déjà enregistré pour <b>'+escapeHtml(deja.nom)+'</b>.'};
+    const memeNom=(DB.clients||[]).find(c=>_norm(c.nom)===_norm(nom));
+    return {action:{type:'client',nom,tel:tel.trim(),resume:'👤 Créer le client <b>'+escapeHtml(nom)+'</b>'+(tel?' · '+escapeHtml(tel.trim()):'')+(memeNom?'<br><span style="color:var(--gold)">⚠️ Un client nommé « '+escapeHtml(memeNom.nom)+' » existe déjà.</span>':'')}};
+  }
+  // Dépense
+  const mDep=t.match(/^(?:depense|ajoute (?:une )?depense|note (?:une )?depense|j ai (?:paye|depense))\s+(?:de\s+)?(\d[\d\s]*)\s*(?:f|fcfa|francs?)?\s*(?:pour|de|en)?\s*(.*)$/);
+  if(mDep){
+    const mont=Number(mDep[1].replace(/\s/g,''));const lib=(mDep[2]||'Dépense').trim()||'Dépense';
+    const cats=['Loyer','Transport','Électricité / Eau','Achat marchandises','Salaires','Communication','Entretien','Publicité'];
+    const cat=cats.find(c=>_norm(lib).includes(_norm(c).split(' ')[0]))||(/(courant|senelec|eau|sde)/.test(lib)?'Électricité / Eau':/(credit|recharge|internet)/.test(lib)?'Communication':'Autre');
+    return {action:{type:'depense',mont,lib:lib.charAt(0).toUpperCase()+lib.slice(1),cat,b:session.boutique||'B1',
+      resume:'💸 Dépense de <b>'+fmt(mont)+'</b> « '+escapeHtml(lib)+' » ('+escapeHtml(cat)+') pour '+escapeHtml(getBName(session.boutique||'B1'))}};
+  }
+  // Questions : réponses existantes (ventes, stock, créances…)
+  try{const r=assistantVocalLocal(brut);if(r)return {rep:escapeHtml(r.ecrit),oral:r.oral};}catch(e){}
+  try{const loc=assistantLocal(brut);if(loc)return {html:_renduAnalyse(loc)};}catch(e){}
+  return null;
+}
+
+// ── Exécuter une action confirmée ──
+function empExecuter(a){
+  if(!a)return '';
+  const qui=session.user?.nom||session.user?.id||'?';
+  if(a.type==='rappel'){
+    DB.taches=DB.taches||[];
+    DB.taches.push({id:'TCH'+Date.now().toString(36).toUpperCase(),titre:a.titre,date:a.date,type:'rappel',priorite:'normale',done:false,createdBy:qui,createdAt:new Date().toISOString(),pour:session.user?.id||''});
+    save();try{renderTachesListe();}catch(e){}
+    return '✅ C\'est noté. Je vous le rappellerai à l\'heure.';
+  }
+  if(a.type==='stock'){
+    const p=DB.produits.find(x=>x.id===a.pid);if(!p)return '❌ Produit introuvable.';
+    applyStockDelta(p.id,_sk(a.b),a.q);logMouvement(p.id,p.nom,'reception',a.q,a.b,'Réception via l\'assistant ('+qui+')');
+    logAction('Assistant : réception',p.nom+' +'+a.q+' '+a.b);save();try{renderProduits();}catch(e){}
+    return '✅ Stock ajouté. '+escapeHtml(p.nom)+' : <b>'+sB(p,a.b)+'</b> chez '+escapeHtml(getBName(a.b))+'.';
+  }
+  if(a.type==='transfert'){
+    const p=DB.produits.find(x=>x.id===a.pid);if(!p)return '❌ Produit introuvable.';
+    if(sB(p,a.bS)<a.q)return '❌ Stock insuffisant ('+sB(p,a.bS)+').';
+    applyStockDelta(p.id,_sk(a.bS),-a.q);applyStockDelta(p.id,_sk(a.bD),a.q);
+    logMouvement(p.id,p.nom,'transfert',a.q,a.bS+'->'+a.bD,'Transfert via l\'assistant');
+    logAction('Transfert stock',p.nom+' x'+a.q+' '+a.bS+'to'+a.bD+' (assistant)');save();try{renderProduits();}catch(e){}
+    return '✅ Transfert fait. '+escapeHtml(stocksTexte(p));
+  }
+  if(a.type==='prix'){
+    const p=DB.produits.find(x=>x.id===a.pid);if(!p)return '❌ Produit introuvable.';
+    const ancien=p.prix;p.prix=a.prix;p._updated=_tsModif(p);
+    logAction('Modif produit',p.nom+' : prix '+ancien+' → '+a.prix+' (assistant)');save();try{renderProduits();}catch(e){}
+    return '✅ Nouveau prix de '+escapeHtml(p.nom)+' : <b>'+fmt(p.prix)+'</b>.';
+  }
+  if(a.type==='client'){
+    const k=_telCle(a.tel);if(k&&(DB.clients||[]).some(c=>_telCle(c.tel)===k))return '❌ Ce numéro est déjà enregistré.';
+    const c={id:'CL'+Date.now().toString(36).toUpperCase().slice(-5),boutique:session.boutique,nom:a.nom,tel:a.tel,email:'',ville:'',credit:0,achats:0,total:0};
+    DB.clients.push(c);logAction('Nouveau client',c.nom+' (assistant)');save();try{renderClients();refreshAllSelects();}catch(e){}
+    return '✅ Client <b>'+escapeHtml(c.nom)+'</b> créé.';
+  }
+  if(a.type==='depense'){
+    const d={id:'DEP'+Date.now().toString(36).toUpperCase().slice(-6),lib:a.lib,cat:a.cat,montant:a.mont,boutique:a.b,par:qui,date:maintenant().toISOString()};
+    DB.depenses.push(d);logAction('Dépense',a.lib+' '+a.mont+' (assistant)');save();try{renderDepenses();}catch(e){}
+    return '✅ Dépense de '+fmt(a.mont)+' enregistrée.';
+  }
+  if(a.type==='cloture'){
+    empFermer();setTimeout(()=>{try{cloturerCaisse(a.caisse);}catch(e){toast('Clôture impossible : '+e.message,'err');}},150);
+    return '🏁 Je lance la clôture…';
+  }
+  return '';
+}
+
+// ── Interface ──
+function _empAjouter(qui,html){
+  _empMsgs.push({qui,html});if(_empMsgs.length>60)_empMsgs=_empMsgs.slice(-60);
+  const box=document.getElementById('emp-fil');if(!box)return;
+  box.insertAdjacentHTML('beforeend','<div class="emp-msg emp-'+qui+'">'+html+'</div>');
+  box.scrollTop=box.scrollHeight;
+}
+function empOuvrir(){
+  const p=document.getElementById('emp-panel');if(!p)return;
+  p.classList.add('open');
+  if(!_empMsgs.length){
+    const nom=(session.user?.nom||'').split(' ')[0];
+    _empAjouter('bot','👋 Bonjour'+(nom?' '+escapeHtml(nom):'')+' ! Je suis votre <b>assistant</b>. Donnez-moi un ordre, demandez-moi un rappel, ou dites « comment faire… » pour apprendre. Je vous demande toujours avant de changer quelque chose.');
+    empBriefing(false);
+  }
+  setTimeout(()=>document.getElementById('emp-input')?.focus(),80);
+  _empBadge(0);
+}
+function empFermer(){document.getElementById('emp-panel')?.classList.remove('open');}
+function empEnvoyer(txt){
+  const inp=document.getElementById('emp-input');
+  const texte=(txt!=null?txt:(inp?.value||'')).trim();if(!texte)return;
+  if(inp)inp.value='';
+  _empAjouter('moi',escapeHtml(texte));
+  const r=empComprendre(texte);
+  if(r)return _empRepondre(r);
+  if(DB.settings.apiKey&&typeof callIA==='function')return _empIA(texte);
+  _empAjouter('bot','🤔 Je n\'ai pas compris. Essayez par exemple : « ajoute 10 câble type C à Rahma », « rappelle-moi demain à 10h d\'appeler le fournisseur », « comment faire un transfert ? ». Tapez <b>aide</b> pour tout voir.');
+}
+function _empRepondre(r){
+  if(r.action){
+    _empAction=r.action;
+    let html=r.action.resume;
+    if(r.action.autres&&r.action.autres.length)html+='<div style="font-size:10px;color:var(--text2);margin-top:4px;">Autres produits possibles : '+r.action.autres.map(escapeHtml).join(', ')+' — si ce n\'est pas le bon, précisez le nom.</div>';
+    html+='<div style="display:flex;gap:6px;margin-top:8px;"><button class="btn btn-gold btn-sm" onclick="empConfirmer(true)">✅ Oui, fais-le</button><button class="btn btn-ghost btn-sm" onclick="empConfirmer(false)">Annuler</button></div>';
+    _empAjouter('bot',html);return;
+  }
+  if(r.guide)return empGuide(r.guide);
+  if(r.taches)return empBriefing(true);
+  if(r.nav){
+    if(r.nav==='transfert'){try{openTransfertStock();}catch(e){}_empAjouter('bot','🔄 Transfert de stock ouvert.');return;}
+    try{nav(r.nav);}catch(e){}
+    _empAjouter('bot','📂 J\'ouvre '+(EMP_NOMS_PAGES[r.nav]||r.nav)+'.');return;
+  }
+  if(r.html){_empAjouter('bot',r.html);return;}
+  if(r.rep){_empAjouter('bot',r.rep);return;}
+}
+function empConfirmer(oui){
+  const a=_empAction;_empAction=null;
+  document.querySelectorAll('#emp-fil .emp-bot button').forEach(b=>{if(/empConfirmer/.test(b.getAttribute('onclick')||''))b.disabled=true;});
+  if(!a)return;
+  if(!oui){_empAjouter('bot','D\'accord, je ne fais rien.');return;}
+  try{_empAjouter('bot',empExecuter(a));soundOk&&soundOk();}catch(e){_empAjouter('bot','❌ Erreur : '+escapeHtml(e.message));}
+}
+function empGuide(k){
+  const g=EMP_GUIDES[k];if(!g)return;
+  _empAjouter('bot','🎓 <b>'+escapeHtml(g.t)+'</b><ol style="margin:6px 0 0 18px;padding:0;">'+g.etapes.map(e=>'<li style="margin-bottom:3px;">'+escapeHtml(e)+'</li>').join('')+'</ol>'
+    +'<button class="btn btn-blue btn-sm" style="margin-top:6px;" onclick="empMontrer(\''+k+'\')">👉 Me montrer</button>');
+}
+function empMontrer(k){
+  const g=EMP_GUIDES[k];if(!g)return;
+  empFermer();
+  try{if(g.action)g.action();else nav(g.page);}catch(e){}
+  toast('🎓 '+g.t+' — suivez les étapes de l\'assistant','info');
+}
+// Compréhension par l'IA (seulement avec une clé API) : la phrase est traduite en un ordre simple
+function _empIA(texte){
+  _empAjouter('bot','<span style="color:var(--text2)">…</span>');
+  const consigne='Tu es l\'assistant du logiciel de caisse Mon Négoce (boutiques : '+BTQS().map(getBName).join(', ')+'). Transforme la demande en UNE phrase courte d\'un de ces modèles, en français, sans rien d\'autre : '
+    +'« ajoute N PRODUIT à BOUTIQUE » | « transfère N PRODUIT de BOUTIQUE à BOUTIQUE » | « prix de PRODUIT N » | « crée le client NOM TEL » | « dépense N MOTIF » | « rappelle-moi QUAND de QUOI » | « comment faire SUJET » | « ouvre PAGE » | « clôture la caisse » | « mes tâches » | une question courte sur les ventes ou le stock. Si impossible, réponds INCONNU.\nDemande : '+texte;
+  callIA(consigne,rep=>{
+    const fil=document.getElementById('emp-fil');if(fil&&fil.lastElementChild)fil.lastElementChild.remove();
+    const ligne=String(rep||'').trim().split('\n')[0].replace(/^["«\s]+|["»\s]+$/g,'');
+    const r=/INCONNU/i.test(ligne)?null:empComprendre(ligne);
+    if(r)return _empRepondre(r);
+    _empAjouter('bot','🤔 Je n\'ai pas compris. Tapez <b>aide</b> pour voir ce que je sais faire.');
+  },err=>{const fil=document.getElementById('emp-fil');if(fil&&fil.lastElementChild)fil.lastElementChild.remove();_empAjouter('bot','🤔 Je n\'ai pas compris ('+escapeHtml(err)+').');});
+}
+
+// ── Ce qu'il faut faire : tâches du jour + vérifications automatiques ──
+function _empMesTaches(){
+  const moi=session.user?.id||'';const fin=new Date();fin.setHours(23,59,59,999);
+  return (DB.taches||[]).filter(t=>t&&!t.done&&new Date(t.date)<=fin&&(!t.pour||t.pour===moi||session.user?.role==='admin')).sort((a,b)=>new Date(a.date)-new Date(b.date));
+}
+function _empVerifications(){
+  const out=[];const b=session.boutique||'B1';
+  try{const bas=(DB.produits||[]).filter(p=>sB(p,b)<=(Number(p.alerte)||2)&&sB(p,b)>=0&&(Number(p.prix)||0)>0);
+    if(bas.length)out.push('📦 <b>'+bas.length+'</b> produit(s) presque épuisé(s) chez '+escapeHtml(getBName(b))+' : '+bas.slice(0,4).map(p=>escapeHtml(p.nom)+' ('+sB(p,b)+')').join(', ')+(bas.length>4?'…':'')+' — <a href="#" onclick="nav(\'commandes\');empFermer();return false">voir à commander</a>');}catch(e){}
+  try{const lim=Date.now()-30*86400000;const vieux=(DB.clients||[]).filter(c=>(Number(c.credit)||0)>0&&!(DB.factures||[]).some(f=>_factDuClient(f,c)&&f.mode==='credit'&&new Date(f.date).getTime()>lim));
+    if(vieux.length)out.push('💳 <b>'+vieux.length+'</b> client(s) doivent de l\'argent depuis plus de 30 jours ('+fmt(vieux.reduce((s,c)=>s+(Number(c.credit)||0),0))+') — <a href="#" onclick="nav(\'creances\');empFermer();return false">relancer</a>');}catch(e){}
+  try{const cid=session.caisse;const h=new Date().getHours();
+    if(cid&&h>=18&&!(DB.clotures||[]).some(c=>c.caisse===cid&&c.date===today()))out.push('🏁 La caisse n\'est pas encore clôturée aujourd\'hui — <a href="#" onclick="empEnvoyer(\'clôture la caisse\');return false">clôturer</a>');}catch(e){}
+  try{const obj=objectifBoutique(b);const ca=(DB.factures||[]).filter(f=>f.boutique===b&&String(f.date).startsWith(today())).reduce((s,f)=>s+(Number(f.total)||0),0);
+    if(obj>0)out.push('🎯 Objectif du jour '+escapeHtml(getBName(b))+' : '+fmt(ca)+' / '+fmt(obj)+' ('+Math.round(ca/obj*100)+' %)');}catch(e){}
+  return out;
+}
+function empBriefing(complet){
+  const ts=_empMesTaches();
+  let html='📋 <b>À faire aujourd\'hui</b>';
+  html+=ts.length?'<div style="margin-top:5px;">'+ts.map(t=>{const d=new Date(t.date);const retard=d<new Date();
+    return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:4px;"><input type="checkbox" onchange="empTacheFaite(\''+t.id+'\',this)"><span style="'+(retard?'color:var(--red);':'')+'">'+escapeHtml(t.titre)+' <small style="color:var(--text2)">'+(d.toDateString()===new Date().toDateString()?'à ':'(en retard) ')+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'</small></span></div>';}).join('')+'</div>'
+    :'<div style="color:var(--text2);margin-top:4px;">Aucune tâche prévue. Dites « rappelle-moi … » pour en ajouter.</div>';
+  const v=_empVerifications();
+  if(v.length)html+='<div style="margin-top:8px;border-top:1px solid var(--border);padding-top:6px;">'+v.map(x=>'<div style="margin-bottom:4px;">'+x+'</div>').join('')+'</div>';
+  _empAjouter('bot',html);
+}
+function empTacheFaite(id,el){
+  const t=(DB.taches||[]).find(x=>x.id===id);if(!t)return;
+  t.done=!!el.checked;t.faitPar=session.user?.nom||'';save();try{renderTachesListe();}catch(e){}
+  if(t.done)toast('✅ '+t.titre,'ok');
+}
+function _empBadge(n){const b=document.getElementById('emp-badge');if(!b)return;b.textContent=n;b.style.display=n>0?'flex':'none';}
+// Rappels : vérifiés chaque minute
+function empSurveiller(){
+  if(!session.user)return;
+  const maintenantMs=Date.now();let nouveaux=0;
+  (DB.taches||[]).forEach(t=>{
+    if(!t||t.done||t.rappele)return;
+    if(t.pour&&t.pour!==session.user.id&&session.user.role!=='admin')return;
+    const d=new Date(t.date).getTime();if(!d||d>maintenantMs)return;
+    if(maintenantMs-d>12*3600000){t.rappele=true;return;}     // trop ancien : pas d'alarme, il reste dans la liste
+    t.rappele=true;nouveaux++;
+    toast('⏰ Rappel : '+t.titre,'warn');
+    try{pt(880,.15,'sine',.5);setTimeout(()=>pt(880,.15,'sine',.5),250);}catch(e){}
+    try{if('Notification' in window&&Notification.permission==='granted')new Notification('⏰ Rappel — '+(DB.settings.appNom||'Mon Négoce'),{body:t.titre});}catch(e){}
+    _empAjouter('bot','⏰ <b>Rappel :</b> '+escapeHtml(t.titre)+' <button class="btn btn-ghost btn-xs" onclick="empTacheFaite(\''+t.id+'\',{checked:true});this.disabled=true">✅ Fait</button>');
+  });
+  if(nouveaux){save();_empBadge(nouveaux);}
+  // Rappel de clôture du soir (une fois par jour et par caisse)
+  try{
+    const h=new Date(),cid=session.caisse,cle='emp_cloture_'+today()+'_'+cid;
+    if(cid&&h.getHours()===19&&h.getMinutes()>=15&&!LS(cle)&&!(DB.clotures||[]).some(c=>c.caisse===cid&&c.date===today())){
+      SS(cle,1);toast('🏁 Il est l\'heure de clôturer la caisse','warn');
+      _empAjouter('bot','🏁 Il est 19h15 : pensez à <b>clôturer la caisse</b> avant de fermer. <button class="btn btn-gold btn-xs" onclick="empEnvoyer(\'clôture la caisse\')">Clôturer</button>');_empBadge(1);
+    }
+  }catch(e){}
+}
+function empDicter(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast('La dictée n\'est pas disponible sur cet appareil','err');return;}
+  try{const r=new SR();r.lang='fr-FR';r.interimResults=false;r.maxAlternatives=1;
+    r.onresult=e=>{const t=e.results[0][0].transcript;empEnvoyer(t);};
+    r.onerror=()=>toast('Je n\'ai pas entendu','warn');r.start();toast('🎤 Je vous écoute…','info');}catch(e){toast('Micro indisponible','err');}
+}
+function empDemarrer(){
+  const f=document.getElementById('emp-fab');if(f)f.style.display='flex';
+  if(window._empTimer)return;
+  window._empTimer=setInterval(()=>{try{empSurveiller();}catch(e){}},60000);
+  setTimeout(()=>{try{empSurveiller();const n=_empMesTaches().length;if(n)_empBadge(n);}catch(e){}},8000);
+  try{if('Notification' in window&&Notification.permission==='default')setTimeout(()=>Notification.requestPermission().catch(()=>{}),15000);}catch(e){}
+}
 
 // Recherche client : sans tenir compte des accents, majuscules, espaces doubles ; tous les mots
 function _clientCorrespond(c,q){
@@ -13881,6 +14305,22 @@ cwTimer=setInterval(renderClock,1000);
 fetchWeather(cwConf.ville);
 </script>
 <!-- BULLE CHAT FLOTTANTE (style Facebook Messenger) -->
+<button id="emp-fab" onclick="empOuvrir()" title="Mon assistant : ordres, rappels, formation" aria-label="Ouvrir mon assistant" style="position:fixed;bottom:82px;right:18px;width:54px;height:54px;border-radius:50%;border:none;background:linear-gradient(135deg,#7c3aed,#2563eb);box-shadow:0 4px 16px rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;font-size:26px;cursor:pointer;z-index:880;color:#fff;">👔<span id="emp-badge" style="position:absolute;top:-3px;right:-3px;background:var(--red);color:#fff;font-size:10px;font-weight:900;border-radius:50%;min-width:18px;height:18px;display:none;align-items:center;justify-content:center;padding:0 4px;">0</span></button>
+<div id="emp-panel" role="dialog" aria-label="Mon assistant">
+  <div class="emp-head"><span>👔 Mon assistant</span><span style="display:flex;gap:6px;"><button class="btn btn-ghost btn-xs" onclick="empBriefing(true)" title="Ce que je dois faire">📋</button><button class="btn btn-ghost btn-xs" onclick="empFermer()" aria-label="Fermer">✕</button></span></div>
+  <div id="emp-fil"></div>
+  <div class="emp-chips">
+    <button onclick="empEnvoyer('mes tâches')">📋 À faire</button>
+    <button onclick="empEnvoyer('combien j\'ai vendu aujourd\'hui')">💰 Ventes du jour</button>
+    <button onclick="empEnvoyer('formation')">🎓 Formation</button>
+    <button onclick="empEnvoyer('aide')">❓ Aide</button>
+  </div>
+  <div class="emp-saisie">
+    <input id="emp-input" placeholder="Ex : rappelle-moi demain à 10h de payer le fournisseur" onkeydown="if(event.key==='Enter')empEnvoyer()" autocomplete="off">
+    <button class="btn btn-ghost btn-sm" onclick="empDicter()" title="Parler" aria-label="Dicter">🎤</button>
+    <button class="btn btn-gold btn-sm" onclick="empEnvoyer()" aria-label="Envoyer">➤</button>
+  </div>
+</div>
 <div id="chat-bubble" onclick="toggleChatPopup()" style="position:fixed;bottom:18px;right:18px;width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#ff8c00);box-shadow:0 4px 16px rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;font-size:24px;cursor:pointer;z-index:9000;transition:transform .15s;">
   💬
   <span id="chat-bubble-badge" style="position:absolute;top:-3px;right:-3px;background:var(--red);color:#fff;font-size:10px;font-weight:900;border-radius:50%;min-width:18px;height:18px;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid var(--bg);">0</span>
