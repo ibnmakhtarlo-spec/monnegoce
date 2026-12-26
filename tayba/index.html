@@ -6011,7 +6011,7 @@ async function analyzeProductPhoto(){
   const input=document.getElementById('mp-ia-photo-input');const b64=input._base64;if(!b64){toast('Aucune photo','err');return;}if(!DB.settings.apiKey){toast('Clé API requise','err');return;}
   const resultEl=document.getElementById('mp-ia-photo-result');resultEl.innerHTML='<div class="ia-panel"><div class="ia-loading"><div class="ia-dot"></div><div class="ia-dot"></div><div class="ia-dot"></div> <span>Analyse...</span></div></div>';
   try{
-    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':DB.settings.apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:500,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:b64.split(';')[0].split(':')[1],data:b64.split(',')[1]}},{type:'text',text:`Identifie ce produit high-tech. JSON UNIQUEMENT:\n{"nom":"","ref":"HT-XXX","cat":"Accessoire High-Tech","desc":"description","prix_vente":0,"prix_achat":0,"unite":"pièce","commentaire":""}\nPrix en FCFA (Afrique de l'Ouest).`}]}]})});
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':DB.settings.apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:IA_MODELE,max_tokens:500,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:b64.split(';')[0].split(':')[1],data:b64.split(',')[1]}},{type:'text',text:`Identifie ce produit high-tech. JSON UNIQUEMENT:\n{"nom":"","ref":"HT-XXX","cat":"Accessoire High-Tech","desc":"description","prix_vente":0,"prix_achat":0,"unite":"pièce","commentaire":""}\nPrix en FCFA (Afrique de l'Ouest).`}]}]})});
     const data=await res.json();if(data.error){resultEl.innerHTML=`<div style="color:var(--red);font-size:11px;">❌ ${data.error.message}</div>`;return;}
     const parsed=JSON.parse((data.content?.[0]?.text||'').replace(/```json|```/g,'').trim());
     document.getElementById('mp-nom').value=parsed.nom||'';document.getElementById('mp-ref').value=parsed.ref||'';document.getElementById('mp-cat').value=parsed.cat||'Accessoire High-Tech';document.getElementById('mp-desc').value=parsed.desc||'';document.getElementById('mp-prix').value=parsed.prix_vente||0;document.getElementById('mp-achat').value=parsed.prix_achat||0;document.getElementById('mp-photo-data').value=b64;document.getElementById('mp-photo-preview').innerHTML=`<img src="${b64}" style="width:100%;height:100%;object-fit:cover;">`;
@@ -6063,7 +6063,7 @@ async function analyzeFacturePhoto(){
   const resultEl=document.getElementById('ia-fact-result');
   resultEl.innerHTML='<div class="ia-panel"><div class="ia-loading"><div class="ia-dot"></div><div class="ia-dot"></div><div class="ia-dot"></div> <span>Analyse de la facture...</span></div></div>';
   try{
-    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':DB.settings.apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1500,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:b64.split(';')[0].split(':')[1],data:b64.split(',')[1]}},{type:'text',text:'Lis cette facture ou bon de livraison fournisseur. Extrait CHAQUE ligne de produit. JSON UNIQUEMENT (tableau):\\n[{"nom":"","qte":0,"prix_achat":0}]\\nPrix achat unitaire en FCFA. Ignore les lignes qui ne sont pas des produits (totaux, taxes, etc).'}]}]})});
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':DB.settings.apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:IA_MODELE,max_tokens:1500,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:b64.split(';')[0].split(':')[1],data:b64.split(',')[1]}},{type:'text',text:'Lis cette facture ou bon de livraison fournisseur. Extrait CHAQUE ligne de produit. JSON UNIQUEMENT (tableau):\\n[{"nom":"","qte":0,"prix_achat":0}]\\nPrix achat unitaire en FCFA. Ignore les lignes qui ne sont pas des produits (totaux, taxes, etc).'}]}]})});
     const data=await res.json();
     if(data.error){resultEl.innerHTML=`<div style="color:var(--red);font-size:11px;">❌ ${data.error.message}</div>`;return;}
     const lignes=JSON.parse((data.content?.[0]?.text||'').replace(/```json|```/g,'').trim());
@@ -9137,8 +9137,10 @@ function empEnvoyer(txt){
   if(inp)inp.value='';
   _empAjouter('moi',escapeHtml(texte));
   const r=empComprendre(texte);
+  // Ordres, rappels, formation, navigation : immédiats. Questions : réponse intelligente si la clé est là.
+  if(r&&(r.action||r.guide||r.nav||r.taches||r.factureNouvelle||(r.rep&&/^(✅|⛔|⚠️|Je m|Je peux|D.accord|Plusieurs|Je ne trouve|Dites-moi|Donnez-moi|Quel montant)/.test(String(r.rep).replace(/<[^>]+>/g,'')))))return _empRepondre(r);
+  if(DB.settings.apiKey&&navigator.onLine){_empIAIntelligent(texte).then(ok=>{if(!ok){if(r)_empRepondre(r);}});return;}
   if(r)return _empRepondre(r);
-  if(DB.settings.apiKey&&typeof callIA==='function')return _empIA(texte);
   _empAjouter('bot','🤔 Je n\'ai pas compris. Essayez par exemple : « ajoute 10 câble type C à Rahma », « rappelle-moi demain à 10h d\'appeler le fournisseur », « comment faire un transfert ? ». Tapez <b>aide</b> pour tout voir.');
 }
 function _empRepondre(r){
@@ -9283,6 +9285,74 @@ function empEvenement(type,d){
     _empAjouter('bot',html);
     const p=document.getElementById('emp-panel');if(!p||!p.classList.contains('open'))_empBadge((+document.getElementById('emp-badge')?.textContent||0)+1);
   }catch(e){}
+}
+// ── Ndimbal « intelligent » : avec la clé API, il répond à toutes les questions à partir des vraies données ──
+function _empContexte(){
+  const admin=peutVoirBenefices();const L=[];
+  const jour=today();const d=new Date(jour+'T12:00:00');
+  const iso=x=>x.toISOString().slice(0,10);
+  const hier=iso(new Date(d.getTime()-86400000)),d7=iso(new Date(d.getTime()-6*86400000)),d30=iso(new Date(d.getTime()-29*86400000)),mois=jour.slice(0,7);
+  const F=(DB.factures||[]).filter(f=>f&&f.date);
+  const per=(deb,fin)=>F.filter(f=>{const x=String(f.date).slice(0,10);return x>=deb&&x<=fin;});
+  const ben=fs=>fs.reduce((s,f)=>s+(f.items||[]).reduce((a,i)=>a+((Number(i.prix)||0)-(Number(i.achat)||0))*(Number(i.qty)||0),0),0);
+  const ligneP=(lib,fs)=>lib+' : '+BTQS().map(b=>{const x=fs.filter(f=>f.boutique===b);return nomCourtB(b)+' '+Math.round(x.reduce((s,f)=>s+f.total,0))+' F ('+x.length+' ventes'+(admin?', bénéfice '+Math.round(ben(x))+' F':'')+')';}).join(' ; ');
+  L.push('Date : '+new Date().toLocaleString('fr-FR')+'. Utilisateur : '+(session.user?.nom||'?')+' ('+(session.user?.role||'?')+'), boutique '+getBName(session.boutique)+'.');
+  L.push('Boutiques : '+BTQS().map(b=>b+' = '+getBName(b)+(DB.settings[b]?.adr?' ('+DB.settings[b].adr+')':'')).join(' ; ')+'. Objectifs du jour : '+BTQS().map(b=>nomCourtB(b)+' '+objectifBoutique(b)+' F').join(', ')+'.');
+  L.push(ligneP("Ventes aujourd'hui",per(jour,jour)));L.push(ligneP('Ventes hier',per(hier,hier)));
+  L.push(ligneP('Ventes 7 derniers jours',per(d7,jour)));L.push(ligneP('Ventes ce mois',F.filter(f=>String(f.date).startsWith(mois))));
+  // jours de la semaine et heures
+  const parJour={};per(d30,jour).forEach(f=>{const k=String(f.date).slice(0,10);parJour[k]=(parJour[k]||0)+f.total;});
+  L.push('CA par jour (30 j) : '+Object.entries(parJour).sort().map(([k,v])=>k.slice(5)+'='+Math.round(v)).join(', '));
+  // vendeurs
+  const vend={};per(d30,jour).forEach(f=>{const k=f.vendeur||'?';vend[k]=vend[k]||{ca:0,n:0};vend[k].ca+=f.total;vend[k].n++;});
+  L.push('Vendeurs (30 j) : '+Object.entries(vend).sort((a,b)=>b[1].ca-a[1].ca).map(([k,v])=>k+' '+Math.round(v.ca)+' F/'+v.n+' ventes').join(' ; '));
+  // produits vendus
+  const pv={};per(d30,jour).forEach(f=>(f.items||[]).forEach(i=>{const k=i.nom;pv[k]=pv[k]||{q:0,ca:0,b:0};pv[k].q+=Number(i.qty)||0;pv[k].ca+=(Number(i.prix)||0)*(Number(i.qty)||0);pv[k].b+=((Number(i.prix)||0)-(Number(i.achat)||0))*(Number(i.qty)||0);}));
+  L.push('Produits les plus vendus (30 j) : '+Object.entries(pv).sort((a,b)=>b[1].q-a[1].q).slice(0,25).map(([k,v])=>k+' x'+v.q+' ('+Math.round(v.ca)+' F'+(admin?', bénéf '+Math.round(v.b):'')+')').join(' ; '));
+  // catalogue et stock
+  const prods=(DB.produits||[]).filter(p=>p&&p.nom).sort((a,b)=>sTot(b)-sTot(a));
+  L.push('Catalogue ('+prods.length+' produits) — nom | prix'+(admin?' | achat':'')+' | stock '+BTQS().map(nomCourtB).join('/')+' :');
+  prods.slice(0,350).forEach(p=>L.push('- '+p.nom+' | '+(Number(p.prix)||0)+(admin?' | '+(Number(p.achat)||0):'')+' | '+BTQS().map(b=>sB(p,b)).join('/')));
+  if(prods.length>350)L.push('(… '+(prods.length-350)+' autres produits)');
+  // créances
+  const dettes=(DB.clients||[]).filter(c=>(Number(c.credit)||0)>0).sort((a,b)=>b.credit-a.credit);
+  L.push('Créances : '+dettes.length+' clients doivent '+Math.round(dettes.reduce((s,c)=>s+(Number(c.credit)||0),0))+' F. '+dettes.slice(0,30).map(c=>c.nom+' '+Math.round(c.credit)+' F').join(' ; '));
+  L.push('Clients : '+(DB.clients||[]).length+'. Meilleurs clients (total acheté) : '+(DB.clients||[]).slice().sort((a,b)=>(b.total||0)-(a.total||0)).slice(0,10).map(c=>c.nom+' '+Math.round(c.total||0)+' F').join(' ; '));
+  // dépenses
+  if(admin){const dep=(DB.depenses||[]).filter(x=>String(x.date).startsWith(mois));const cat={};dep.forEach(x=>cat[x.cat||'Autre']=(cat[x.cat||'Autre']||0)+(Number(x.montant)||0));
+    L.push('Dépenses ce mois : '+Math.round(dep.reduce((s,x)=>s+(Number(x.montant)||0),0))+' F — '+Object.entries(cat).map(([k,v])=>k+' '+Math.round(v)).join(', '));}
+  // tâches
+  const ts=_empMesTaches();if(ts.length)L.push('Tâches à faire : '+ts.map(t=>t.titre+' ('+new Date(t.date).toLocaleString('fr-FR')+')').join(' ; '));
+  return L.join('\n');
+}
+let _empHisto=[];
+async function _empIAIntelligent(question){
+  _empAjouter('bot','<span class="emp-attente" style="color:var(--text2)">🤔 Je réfléchis…</span>');
+  const admin=peutVoirBenefices();
+  const systeme='Tu es '+empNom()+', l\'assistant (employé virtuel) du logiciel de caisse « Mon Négoce » d\'un commerçant d\'accessoires de téléphone au Sénégal (Groupe Rahma). '
+    +'Réponds en français simple, chaleureux et court (3 à 6 phrases ou une petite liste), avec des chiffres précis tirés des DONNÉES ci-dessous ; n\'invente jamais un chiffre ; si une donnée manque, dis-le. Montants en F CFA avec espaces (15 000 F). '
+    +(admin?'':'IMPORTANT : l\'utilisateur n\'est pas administrateur : ne donne JAMAIS de bénéfice, marge, prix d\'achat ni dépenses. ')
+    +'Tu peux aussi donner des conseils de commerçant (quoi commander, quand relancer, comment vendre plus). '
+    +'Si l\'utilisateur demande une ACTION dans le logiciel, ajoute à la fin une ligne « ORDRE: » suivie d\'UNE commande parmi : ajoute N PRODUIT à BOUTIQUE | transfère N PRODUIT de BOUTIQUE à BOUTIQUE | prix de PRODUIT N | crée le client NOM TEL | dépense N MOTIF | rappelle-moi QUAND de QUOI | NOM a payé N en MODE | solde la dette de NOM | nouvelle facture pour NOM | ouvre PAGE | clôture la caisse | comment faire SUJET. Utilise les noms exacts des produits et clients des données. Sinon n\'écris pas de ligne ORDRE.\n\nDONNÉES :\n'+_empContexte();
+  const msgs=[..._empHisto.slice(-6),{role:'user',content:question}];
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':DB.settings.apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:IA_MODELE,max_tokens:900,system:systeme,messages:msgs})});
+    const data=await res.json();
+    document.querySelectorAll('#emp-fil .emp-attente').forEach(e=>e.closest('.emp-msg')?.remove());
+    if(data.error)throw new Error(data.error.message||'erreur');
+    let txt=String(data.content?.[0]?.text||'').trim();
+    const m=txt.match(/\n?ORDRE\s*:\s*(.+)\s*$/i);let ordre=null;
+    if(m){ordre=m[1].trim().replace(/^["«\s]+|["»\s]+$/g,'');txt=txt.slice(0,m.index).trim();}
+    _empHisto.push({role:'user',content:question},{role:'assistant',content:txt||'(ordre)'});if(_empHisto.length>12)_empHisto=_empHisto.slice(-12);
+    if(txt){window._empOral=txt;_empAjouter('bot',escapeHtml(txt).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>'));}
+    if(ordre){const r=empComprendre(ordre);if(r&&(r.action||r.guide||r.nav||r.factureNouvelle))_empRepondre(r);}
+    return true;
+  }catch(e){
+    document.querySelectorAll('#emp-fil .emp-attente').forEach(x=>x.closest('.emp-msg')?.remove());
+    _empAjouter('bot','⚠️ Je n\'arrive pas à joindre l\'intelligence en ligne ('+escapeHtml(e.message)+'). Je réponds avec ce que je sais faire sans internet.');
+    return false;
+  }
 }
 function empDicter(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -9676,9 +9746,10 @@ const b=document.getElementById('ia-api-banner');if(b)b.style.display=(DB.settin
 function saveAPIKey(){const key=document.getElementById('ia-centre-apikey')?.value.trim()||'';if(!key.startsWith('sk-')){const s=document.getElementById('ia-api-status');if(s)s.innerHTML='<span style="color:var(--red)">❌ Clé invalide (doit commencer par sk-)</span>';return;}DB.settings.apiKey=key;save();const el=document.getElementById('set-api-key');if(el)el.value=key;const s=document.getElementById('ia-api-status');if(s)s.innerHTML='<span style="color:var(--green)">✅ Clé enregistrée !</span>';const b=document.getElementById('ia-api-banner');if(b)b.style.display='none';toast('Clé API sauvegardée ✅','ok');}
 
 // ══ IA ══
+const IA_MODELE='claude-sonnet-5-5';
 async function callIA(prompt,onResult,onError){
   const apiKey=DB.settings.apiKey;if(!apiKey){onError('Clé API non configurée → Centre IA');return;}
-  try{const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:800,messages:[{role:'user',content:prompt}]})});
+  try{const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:IA_MODELE,max_tokens:800,messages:[{role:'user',content:prompt}]})});
   const data=await res.json();if(data.error)onError(data.error.message);else onResult(data.content?.[0]?.text||'Pas de réponse');}
   catch(e){onError('Erreur réseau: '+e.message);}
 }
@@ -13753,7 +13824,7 @@ CA 30j: ${_fmtBase(ca30)} FCFA | CA 30j précédents: ${_fmtBase(ca60)} FCFA | V
 Top produits: ${topList.map(([n,q])=>`${n}(${q})`).join(', ')} | Stocks critiques: ${stockCrit.slice(0,5).join(', ')||'Aucun'}
 Réponds UNIQUEMENT avec ce JSON: {"tendance":"hausse|baisse|stable","prevision_ca_30j":nombre,"prevision_ca_mois":nombre,"recommandations":["rec1","rec2","rec3"],"produits_a_reapprovisionner":["p1","p2"],"produits_a_promouvoir":["p1","p2"],"alerte":"message ou null","score_sante":0-100}`;
   try{
-    const resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompt}]})});
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:IA_MODELE,max_tokens:1000,messages:[{role:'user',content:prompt}]})});
     const data=await resp.json();
     const text=data.content?.[0]?.text||'';
     const result=JSON.parse(text.replace(/```json|```/g,'').trim());
