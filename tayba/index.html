@@ -1319,6 +1319,7 @@ canvas.chart-canvas{display:block;width:100%!important;}
       <h3 style="font-size:12px;font-weight:800;color:var(--purple);margin-bottom:8px;">🔑 Clé API Claude</h3>
       <div style="display:flex;gap:7px;">
         <input type="password" id="ia-centre-apikey" placeholder="sk-ant-..." style="flex:1;background:var(--surf2);border:1px solid var(--border2);border-radius:7px;padding:7px 9px;color:var(--text);font-family:var(--font);font-size:12px;outline:none;">
+        <button class="btn btn-ghost" onclick="voirCleApi(this)" title="Afficher / cacher la clé">👁️</button>
         <button class="btn btn-purple" onclick="saveAPIKey()">💾 Sauver</button>
       </div>
       <div id="ia-api-status" style="margin-top:6px;font-size:11px;"></div>
@@ -10110,8 +10111,10 @@ function renderIACentre(){renderTachesListe();
   // Masquer les zones sensibles (clé API, marges, prix d'achat) pour les non-admins
   const estAdmin=session.user?.role==='admin';
   document.querySelectorAll('#page-ia-centre .ia-admin-only').forEach(el=>{el.style.display=estAdmin?'':'none';});
-const b=document.getElementById('ia-api-banner');if(b)b.style.display=(DB.settings.apiKey||!estAdmin)?'none':'block';const inp=document.getElementById('ia-centre-apikey');if(inp&&DB.settings.apiKey)inp.value=DB.settings.apiKey;const s=document.getElementById('ia-api-status');if(s)s.innerHTML=DB.settings.apiKey?'<span style="color:var(--green)">✅ Clé API active</span>':'<span style="color:var(--orange)">⚠️ Aucune clé</span>';}
-function saveAPIKey(){const key=document.getElementById('ia-centre-apikey')?.value.trim()||'';if(!key.startsWith('sk-')){const s=document.getElementById('ia-api-status');if(s)s.innerHTML='<span style="color:var(--red)">❌ Clé invalide (doit commencer par sk-)</span>';return;}DB.settings.apiKey=key;save();const el=document.getElementById('set-api-key');if(el)el.value=key;const s=document.getElementById('ia-api-status');if(s)s.innerHTML='<span style="color:var(--green)">✅ Clé enregistrée !</span>';const b=document.getElementById('ia-api-banner');if(b)b.style.display='none';toast('Clé API sauvegardée ✅','ok');}
+const b=document.getElementById('ia-api-banner');if(b)b.style.display=(DB.settings.apiKey||!estAdmin)?'none':'block';const inp=document.getElementById('ia-centre-apikey');if(inp&&DB.settings.apiKey)inp.value=DB.settings.apiKey;const s=document.getElementById('ia-api-status');if(s)s.innerHTML=DB.settings.apiKey?'<span style="color:var(--green)">✅ Clé API active sur cet appareil : <b class="mono">'+escapeHtml(_indiceCle())+'</b></span><br><span style="color:var(--text2)">Sur console.anthropic.com → API Keys, c\'est la clé dont l\'aperçu (sk-ant-…) se termine par ces 4 caractères.</span>':'<span style="color:var(--orange)">⚠️ Aucune clé sur cet appareil</span>';}
+function _indiceCle(){const k=String(DB.settings.apiKey||'');return k?k.slice(0,7)+'…'+k.slice(-4):'';}
+function voirCleApi(btn){const i=document.getElementById('ia-centre-apikey');if(!i)return;if(session.user?.role!=='admin'){toast('Réservé à l\'administrateur','err');return;}i.type=i.type==='password'?'text':'password';if(btn)btn.textContent=i.type==='password'?'👁️':'🙈';}
+function saveAPIKey(){const key=document.getElementById('ia-centre-apikey')?.value.trim()||'';if(!key.startsWith('sk-')){const s=document.getElementById('ia-api-status');if(s)s.innerHTML='<span style="color:var(--red)">❌ Clé invalide (doit commencer par sk-)</span>';return;}DB.settings.apiKey=key;save();const el=document.getElementById('set-api-key');if(el)el.value=key;const s=document.getElementById('ia-api-status');if(s)s.innerHTML='<span style="color:var(--green)">✅ Clé enregistrée : <b class="mono">'+escapeHtml(_indiceCle())+'</b></span>';const b=document.getElementById('ia-api-banner');if(b)b.style.display='none';toast('Clé API sauvegardée ✅','ok');}
 
 // ══ IA ══
 const IA_MODELE='claude-sonnet-5-5';
