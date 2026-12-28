@@ -4121,6 +4121,7 @@ function ecouterAlertesSecurite(){
     addNotif(a.type==='suspect'?'⚠️ Geste suspect en caisse':'Sécurité — autre appareil',libelle,'err');
     try{soundErr&&soundErr();}catch(e){}
     try{notifier('🚨 Alerte sécurité — Mon Négoce',libelle);}catch(e){}
+    try{_empAjouter('bot','🚨 <b>'+escapeHtml(empNom())+' vous prévient :</b> '+escapeHtml(libelle)+' <small style="color:var(--text2)">('+new Date(a.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+')</small>');_empBadge(1);}catch(e){}
   });
 }
 
@@ -8986,7 +8987,7 @@ function empComprendre(texte){
   }
   // Aide
   if(/^(aide|help|\?|que sais.?tu faire|tu sais faire quoi|que peux.?tu faire|qu est.?ce que tu (sais|peux) faire)/.test(t))
-    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>vendre</b> : « vends 2 câble type C et 1 pochette à Moussa en wave » (je remplis la caisse)<br>• <b>encaisser</b> : « Moussa a payé 5000 en wave », « solde la dette de Moussa », « avance 10000 de Moussa », « factures de Moussa », « nouvelle facture pour Moussa »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches », « qui relancer ? » (dettes à relancer sur WhatsApp), « résumé du jour » (envoyé aussi chaque soir à 19h30 à l\'administrateur)<br>• <b>stock</b> : « quoi commander ? » (liste pour le fournisseur), « transferts conseillés »<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »<br>• <b>en wolof</b> 🇸🇳 : « Moussa fey na 2000 ci wave », « ñaata câble moo des ci Rayane », « ñaata laa jaay tey », « yokkal 10 câble ci Amana », « fattali ma ëllëg 10h woo fournisseur », « fey naa courant 15000 », « tëj kees bi »'};
+    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>vendre</b> : « vends 2 câble type C et 1 pochette à Moussa en wave » (je remplis la caisse)<br>• <b>encaisser</b> : « Moussa a payé 5000 en wave », « solde la dette de Moussa », « avance 10000 de Moussa », « factures de Moussa », « nouvelle facture pour Moussa »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches », « qui relancer ? » (dettes à relancer sur WhatsApp), « résumé du jour » (envoyé aussi chaque soir à 19h30 à l\'administrateur)<br>• <b>surveiller</b> : « alertes du jour » (remises, annulations, ventes à perte, écarts de caisse ; je vous préviens aussi en direct)<br>• <b>stock</b> : « quoi commander ? » (liste pour le fournisseur), « transferts conseillés »<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »<br>• <b>en wolof</b> 🇸🇳 : « Moussa fey na 2000 ci wave », « ñaata câble moo des ci Rayane », « ñaata laa jaay tey », « yokkal 10 câble ci Amana », « fattali ma ëllëg 10h woo fournisseur », « fey naa courant 15000 », « tëj kees bi »'};
   // Formation
   if(/(comment|apprend|forme|formation|explique|montre.?moi|c est quoi|tuto|je veux savoir|aide.?moi a)/.test(t)){
     const g=Object.entries(EMP_GUIDES).map(([k,g])=>({k,g,s:g.mots.filter(m=>new RegExp('(^|\\s)'+_empNorm(m)+'(s|r|e)?(\\s|$)').test(t)).reduce((a,m)=>a+m.length,0)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s)[0];
@@ -9014,6 +9015,13 @@ function empComprendre(texte){
     return {html:empCommandeHtml()};
   if(/transferts? (conseilles?|a faire|suggeres?|proposes?|utiles?)|equilibrer (le |les )?stocks?|(quoi|que) transferer|repartir (le |les )?stocks?/.test(t))
     return {html:empTransfertsHtml()};
+  if(/^(les )?alertes?( du jour| d aujourd hui)?$|(quoi|qu est.?ce qu il y a) de suspect|gestes? suspects?|des alertes|y a.?t.?il (eu )?des (alertes|problemes)/.test(t)){
+    setTimeout(()=>{empAlertesJour();},50);return {rep:'🔎 Je regarde les alertes d\'aujourd\'hui…'};
+  }
+  if(/^(mon |notre |l )?objectif( du jour)?$|ou en est (l |mon |notre )?objectif|combien (il )?(me |nous )?manque|ma prime/.test(t)){
+    const b=session.boutique&&session.boutique!=='all'?session.boutique:'B1';const x=statsObjectif(b);
+    return {rep:'🎯 '+escapeHtml(getBName(b))+' : <b>'+fmt(x.ca)+'</b> / '+fmt(x.obj)+' ('+Math.floor(x.pct)+' %)'+(x.ca>=x.obj?' — objectif atteint 🎉':'. Il manque <b>'+fmt(x.reste)+'</b>'+(x.manque?' (≈ '+x.manque+' vente'+(x.manque>1?'s':'')+')':'')+'.')+_empPrimeTexte(x)};
+  }
   // Navigation
   const mOuv=t.match(/^(ouvre|ouvrir|va (a|aux|dans|sur)|aller (a|aux)|montre|affiche|emmene.?moi (a|aux))\s*(la|le|les|l)?\s*(.+)$/);
   if(mOuv&&!/comment/.test(t)){
@@ -9397,6 +9405,7 @@ function empSurveiller(){
     _empAjouter('bot','⏰ <b>'+escapeHtml(empNom())+' vous rappelle :</b> '+escapeHtml(t.titre)+' <button class="btn btn-ghost btn-xs" onclick="empTacheFaite(\''+t.id+'\',{checked:true});this.disabled=true">✅ Fait</button>');
   });
   if(nouveaux){save();_empBadge(nouveaux);}
+  try{empEncourager();}catch(e){}
   // Résumé du soir pour l'administrateur (une fois par jour, à partir de 19h30)
   try{
     const h=new Date(),cle='emp_resume_'+today();
@@ -9469,6 +9478,55 @@ function empTransfertsHtml(){
 function empProposerTransfert(pid,q,bS,bD){
   const p=(DB.produits||[]).find(x=>x.id===pid);if(!p)return;
   _empRepondre({action:{type:'transfert',pid,q,bS,bD,autres:[],resume:'🔄 Transférer <b>'+q+' × '+escapeHtml(p.nom)+'</b> de '+escapeHtml(getBName(bS))+' ('+sB(p,bS)+') vers '+escapeHtml(getBName(bD))+' ('+sB(p,bD)+')'}});
+}
+// ── Alertes du jour (gestes suspects en caisse) ──
+async function empAlertesJour(){
+  if(session.user?.role!=='admin'){_empAjouter('bot','🔒 Les alertes sont réservées à l\'administrateur.');return;}
+  let l=[];
+  try{if(fbDB&&fbConnected){const v=(await fbDB.ref('negoce/alertes_securite').limitToLast(200).once('value')).val()||{};
+    const d0=new Date();d0.setHours(0,0,0,0);l=Object.values(v).filter(a=>a&&a.date&&new Date(a.date)>=d0).sort((a,b)=>new Date(b.date)-new Date(a.date));}
+    else{_empAjouter('bot','📡 Pas de connexion : je ne peux pas lire les alertes des autres téléphones pour le moment.');return;}}catch(e){_empAjouter('bot','❌ Impossible de lire les alertes.');return;}
+  if(!l.length){_empAjouter('bot','✅ Aucune alerte aujourd\'hui : pas de grosse remise, d\'annulation, de vente à perte ni d\'écart de caisse signalé.');return;}
+  const ic={remise:'🏷️',perte:'📉',prix_baisse:'⬇️',prix_bas:'⬇️',suppression:'🗑️',modification:'✏️',ecart_caisse:'💰',horaire:'🌙',panier_vide:'🛒'};
+  _empAjouter('bot','🚨 <b>'+l.length+'</b> alerte(s) aujourd\'hui :<br>'+l.slice(0,20).map(a=>(a.type==='suspect'?(ic[a.sorte]||'⚠️'):a.type==='verrouillage'?'🔒':'📱')+' <small>'+new Date(a.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'</small> '
+    +escapeHtml(a.type==='suspect'?String(a.message||''):a.type==='verrouillage'?(a.userNom||a.userId)+' verrouillé après 5 essais':(a.userNom||a.userId)+' connecté depuis un nouvel appareil')).join('<br>')
+    +'<br><small>Réglages des alertes : ⚙️ Paramètres → Alertes.</small>');
+}
+// ── Encourager l'équipe pendant la journée (objectif et prime) ──
+const _EMP_CONSEILS=['Proposez un accessoire (coque, verre trempé, câble) avec chaque téléphone 😉','Un client qui hésite ? Montrez-lui deux modèles, pas dix.','Rappelez aux clients habitués les nouveautés arrivées cette semaine.','Un grand sourire et le nom du client : il reviendra !','Pensez à relancer les clients qui doivent de l\'argent : chaque paiement compte aussi.','Mettez les meilleures ventes bien en vue au comptoir.'];
+function _empPrimeTexte(x){
+  try{const R=reglesPrimes();if(!primesValides(R))return '';
+    if(R.bonus)return x.ca>=x.obj?' La prime de <b>'+fmt(R.bonus)+'</b> est gagnée 🎉':' À la clé : une prime de <b>'+fmt(R.bonus)+'</b>'+(R.par==='boutique'?' pour la boutique':'')+'.';
+    if(R.taux&&session.user?.role!=='admin'){const m=maPrimeDuJour();if(m)return ' Votre prime du jour : <b>'+fmt(m.prime)+'</b>.';}
+  }catch(e){}
+  return '';
+}
+function empEncourager(){
+  if(!session.user||session.user.role==='admin')return;
+  const b=session.boutique;if(!b||b==='all')return;
+  let x;try{x=statsObjectif(b);}catch(e){return;}
+  if(!x||!x.obj)return;
+  const j=today(),pct=Math.floor(x.pct);
+  // Paliers 50 / 75 / 90 %
+  for(const pal of [90,75,50]){
+    if(pct>=pal&&x.ca<x.obj){const cle='emp_pal_'+j+'_'+b+'_'+pal;if(!LS(cle)){[50,75,90].filter(v=>v<=pal).forEach(v=>SS('emp_pal_'+j+'_'+b+'_'+v,1));
+      _empAjouter('bot','💪 Bravo ! '+escapeHtml(getBName(b))+' est à <b>'+pal+' %</b> de l\'objectif ('+fmt(x.ca)+' / '+fmt(x.obj)+'). Encore <b>'+fmt(x.reste)+'</b>'+(x.manque?' — environ '+x.manque+' vente'+(x.manque>1?'s':''):'')+' !'+_empPrimeTexte(x));_empBadge(1);}
+      break;}
+  }
+  // Points d'étape à 11h, 15h et 17h30
+  const n=new Date(),hm=n.getHours()*60+n.getMinutes();
+  for(const [h,m] of [[11,0],[15,0],[17,30]]){
+    const t=h*60+m;if(hm<t||hm>t+90)continue;
+    const cle='emp_enc_'+j+'_'+b+'_'+h;if(LS(cle))continue;SS(cle,1);
+    if(x.ca>=x.obj){_empAjouter('bot','🏆 Objectif déjà atteint aujourd\'hui ('+fmt(x.ca)+') ! Chaque vente en plus est un bonus.'+_empPrimeTexte(x));}
+    else{
+      const enAvance=x.attendu&&x.ca>=x.attendu;
+      _empAjouter('bot',(enAvance?'🟢 Vous êtes en avance sur l\'objectif !':'🟠 Point d\'étape de '+h+'h'+(m?m:'')+' :')+' <b>'+fmt(x.ca)+'</b> / '+fmt(x.obj)+' ('+pct+' %). Il manque <b>'+fmt(x.reste)+'</b>'
+        +(x.manque?', soit environ '+x.manque+' vente'+(x.manque>1?'s':'')+' de '+fmt(Math.round(x.panier)):'')+'.'+_empPrimeTexte(x)
+        +'<br>💡 '+escapeHtml(_EMP_CONSEILS[(n.getDate()+h)%_EMP_CONSEILS.length]));
+    }
+    _empBadge(1);break;
+  }
 }
 // ── Résumé du soir (administrateur seulement) ──
 function _empResumeDonnees(){
@@ -9630,7 +9688,7 @@ async function _empIAIntelligent(question){
     +(admin?'':'IMPORTANT : l\'utilisateur n\'est pas administrateur : ne donne JAMAIS de bénéfice, marge, prix d\'achat ni dépenses. ')
     +'Tu peux aussi donner des conseils de commerçant (quoi commander, quand relancer, comment vendre plus). '
     +'L\'utilisateur peut écrire en wolof (ou mélanger wolof et français) : comprends-le ; si la question est en wolof, réponds en wolof simple suivi de la traduction en français ; la ligne ORDRE reste toujours en français. '
-    +'Si l\'utilisateur demande une ACTION dans le logiciel, ajoute à la fin une ligne « ORDRE: » suivie d\'UNE commande parmi : ajoute N PRODUIT à BOUTIQUE | transfère N PRODUIT de BOUTIQUE à BOUTIQUE | prix de PRODUIT N | crée le client NOM TEL | dépense N MOTIF | rappelle-moi QUAND de QUOI | NOM a payé N en MODE | solde la dette de NOM | nouvelle facture pour NOM | ouvre PAGE | clôture la caisse | comment faire SUJET. Utilise les noms exacts des produits et clients des données. Sinon n\'écris pas de ligne ORDRE.\n\nDONNÉES :\n'+_empContexte();
+    +'Si l\'utilisateur demande une ACTION dans le logiciel, ajoute à la fin une ligne « ORDRE: » suivie d\'UNE commande parmi : ajoute N PRODUIT à BOUTIQUE | transfère N PRODUIT de BOUTIQUE à BOUTIQUE | prix de PRODUIT N | crée le client NOM TEL | dépense N MOTIF | rappelle-moi QUAND de QUOI | NOM a payé N en MODE | solde la dette de NOM | nouvelle facture pour NOM | ouvre PAGE | vends N PRODUIT à NOM en MODE | qui relancer | quoi commander | transferts conseillés | résumé du jour | alertes du jour | objectif | clôture la caisse | comment faire SUJET. Utilise les noms exacts des produits et clients des données. Sinon n\'écris pas de ligne ORDRE.\n\nDONNÉES :\n'+_empContexte();
   const msgs=[..._empHisto.slice(-6),{role:'user',content:question}];
   try{
     const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':DB.settings.apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
