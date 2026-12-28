@@ -8911,6 +8911,7 @@ function _empWolof(t){
   // Clôture / ouvrir
   if(/ (tej|tejal|tejj)( ma| nu)? (kees|caisse) /.test(w))return 'cloture la caisse';
   if((m=w.match(/^ (ubbi|ubbil|oubi|oubil|wone|wonel|wone ma|wonel ma) (ma )?(.+) $/)))return 'ouvre '+m[3].trim();
+  if(/ (fattali|fatali|fattalil|woo) /.test(w)&&/ bor /.test(w))return 'relance les dettes';
   // Rappel
   if((m=w.match(/^ (fattali|fatali|fattalil|fattaliku|fattal)( ma| nu| ko)? (.*) $/))){
     let r=m[3].replace(/ ci (\d)/g,' a $1').replace(/^ci (\d)/,'a $1').replace(/\bwoo\b/g,'appeler').replace(/\bjend\b/g,'acheter').replace(/\byonne\b/g,'envoyer').replace(/\bfey\b/g,'payer');
@@ -8982,7 +8983,7 @@ function empComprendre(texte){
   }
   // Aide
   if(/^(aide|help|\?|que sais.?tu faire|tu sais faire quoi|que peux.?tu faire|qu est.?ce que tu (sais|peux) faire)/.test(t))
-    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>vendre</b> : « vends 2 câble type C et 1 pochette à Moussa en wave » (je remplis la caisse)<br>• <b>encaisser</b> : « Moussa a payé 5000 en wave », « solde la dette de Moussa », « avance 10000 de Moussa », « factures de Moussa », « nouvelle facture pour Moussa »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches »<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »<br>• <b>en wolof</b> 🇸🇳 : « Moussa fey na 2000 ci wave », « ñaata câble moo des ci Rayane », « ñaata laa jaay tey », « yokkal 10 câble ci Amana », « fattali ma ëllëg 10h woo fournisseur », « fey naa courant 15000 », « tëj kees bi »'};
+    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>vendre</b> : « vends 2 câble type C et 1 pochette à Moussa en wave » (je remplis la caisse)<br>• <b>encaisser</b> : « Moussa a payé 5000 en wave », « solde la dette de Moussa », « avance 10000 de Moussa », « factures de Moussa », « nouvelle facture pour Moussa »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches », « qui relancer ? » (dettes à relancer sur WhatsApp)<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »<br>• <b>en wolof</b> 🇸🇳 : « Moussa fey na 2000 ci wave », « ñaata câble moo des ci Rayane », « ñaata laa jaay tey », « yokkal 10 câble ci Amana », « fattali ma ëllëg 10h woo fournisseur », « fey naa courant 15000 », « tëj kees bi »'};
   // Formation
   if(/(comment|apprend|forme|formation|explique|montre.?moi|c est quoi|tuto|je veux savoir|aide.?moi a)/.test(t)){
     const g=Object.entries(EMP_GUIDES).map(([k,g])=>({k,g,s:g.mots.filter(m=>new RegExp('(^|\\s)'+_empNorm(m)+'(s|r|e)?(\\s|$)').test(t)).reduce((a,m)=>a+m.length,0)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s)[0];
@@ -8992,6 +8993,8 @@ function empComprendre(texte){
   // Rappels / tâches
   if(/^(mes taches|taches|a faire|qu est.?ce que je dois faire|programme|mon programme|que dois.?je faire|rappels?)$/.test(t)||/(mes taches|ce que je dois faire|taches du jour|a faire aujourd)/.test(t))
     return {taches:true};
+  if(/(relance|relancer|a relancer|qui (dois.?je|faut.?il) relancer|rappel(le|er)? (les )?(dettes|creances|clients qui doivent|mauvais payeurs))/.test(t)&&!/\d{1,2}\s?h\b|demain/.test(t))
+    return {html:empRelancesHtml()};
   if(/(rappelle|rappel|n oublie|noublie|fais.?moi penser|pense a|note que|note :)/.test(t)){
     const {d,heureDonnee}=_empDate(t);
     let titre=brut.replace(/^(rappelle[- ]?moi|rappelle[- ]?nous|fais[- ]moi penser|n'?oublie pas|noublie pas|pense à|pense a|rappel|note que|note)\s*(?:(?:de|que)\s+|d['’]|qu['’]|:\s*)?/i,'')
@@ -9342,8 +9345,8 @@ function _empVerifications(){
   const out=[];const b=session.boutique||'B1';
   try{const bas=(DB.produits||[]).filter(p=>sB(p,b)<=(Number(p.alerte)||2)&&sB(p,b)>=0&&(Number(p.prix)||0)>0);
     if(bas.length)out.push('📦 <b>'+bas.length+'</b> produit(s) presque épuisé(s) chez '+escapeHtml(getBName(b))+' : '+bas.slice(0,4).map(p=>escapeHtml(p.nom)+' ('+sB(p,b)+')').join(', ')+(bas.length>4?'…':'')+' — <a href="#" onclick="nav(\'commandes\');empFermer();return false">voir à commander</a>');}catch(e){}
-  try{const lim=Date.now()-30*86400000;const vieux=(DB.clients||[]).filter(c=>(Number(c.credit)||0)>0&&!(DB.factures||[]).some(f=>_factDuClient(f,c)&&f.mode==='credit'&&new Date(f.date).getTime()>lim));
-    if(vieux.length)out.push('💳 <b>'+vieux.length+'</b> client(s) doivent de l\'argent depuis plus de 30 jours ('+fmt(vieux.reduce((s,c)=>s+(Number(c.credit)||0),0))+') — <a href="#" onclick="nav(\'creances\');empFermer();return false">relancer</a>');}catch(e){}
+  try{const vieux=empAReLancer(15).filter(x=>x.relance==null||x.relance>=7).map(x=>x.c);
+    if(vieux.length)out.push('📞 <b>'+vieux.length+'</b> client(s) à relancer ('+fmt(vieux.reduce((s,c)=>s+(Number(c.credit)||0),0))+', sans paiement depuis 15 jours) — <a href="#" onclick="_empRepondre({html:empRelancesHtml()});return false">voir et relancer</a>');}catch(e){}
   try{const cid=session.caisse;const h=new Date().getHours();
     if(cid&&h>=18&&!(DB.clotures||[]).some(c=>c.caisse===cid&&c.date===today()))out.push('🏁 La caisse n\'est pas encore clôturée aujourd\'hui — <a href="#" onclick="empEnvoyer(\'clôture la caisse\');return false">clôturer</a>');}catch(e){}
   try{const obj=objectifBoutique(b);const ca=(DB.factures||[]).filter(f=>f.boutique===b&&String(f.date).startsWith(today())).reduce((s,f)=>s+(Number(f.total)||0),0);
@@ -9400,6 +9403,40 @@ function empRecuPaiement(cid,montant,mode){
   const msg='Bonjour '+c.nom+' 🙏\nNous avons bien reçu votre paiement de '+_fmtBase(montant)+' FCFA ('+(modes[mode]||mode)+') le '+new Date().toLocaleDateString('fr-FR')+'.\n'
     +((Number(c.credit)||0)>0?'Reste à payer : '+_fmtBase(c.credit)+' FCFA.':'Votre compte est soldé ✅ Merci pour votre confiance !')+'\n'+_empSignature();
   _empWa(c.tel,msg);
+}
+// ── Relances des dettes ──
+function _empDepuisDette(c){
+  const regs=(c.reglements||[]).map(r=>new Date(r.date).getTime()).filter(x=>x>0);
+  if(regs.length)return Math.max(...regs);
+  const fs=(DB.factures||[]).filter(f=>_factDuClient(f,c)&&(f.mode==='credit'||f.mode==='acompte')).map(f=>new Date(f.date).getTime()).filter(x=>x>0);
+  return fs.length?Math.min(...fs):Date.now();
+}
+function empAReLancer(jMin){
+  jMin=jMin==null?15:jMin;const j=86400000;
+  return (DB.clients||[]).filter(c=>c&&(Number(c.credit)||0)>0).map(c=>{const d=_empDepuisDette(c);
+    return {c,jours:Math.floor((Date.now()-d)/j),depuis:d,relance:c.relanceLe?Math.floor((Date.now()-new Date(c.relanceLe).getTime())/j):null};})
+    .filter(x=>x.jours>=jMin).sort((a,b)=>(Number(b.c.credit)||0)-(Number(a.c.credit)||0));
+}
+function empRelancesHtml(){
+  const l=empAReLancer(15),tous=(DB.clients||[]).filter(c=>c&&(Number(c.credit)||0)>0);
+  if(!tous.length)return '✅ Aucun client ne doit de l\'argent.';
+  if(!l.length)return '✅ Personne à relancer : les '+tous.length+' client(s) qui doivent ont payé ou acheté il y a moins de 15 jours.';
+  const tot=l.reduce((s,x)=>s+(Number(x.c.credit)||0),0);
+  return '📞 <b>'+l.length+'</b> client(s) à relancer · <b>'+fmt(tot)+'</b><br><small>Sans paiement depuis 15 jours ou plus. Chaque bouton ouvre WhatsApp avec un message poli, prêt à envoyer.</small>'
+    +'<div style="margin-top:6px">'+l.slice(0,25).map(x=>{const c=x.c;
+      return '<div style="display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--border)"><div style="flex:1;min-width:0"><b>'+escapeHtml(c.nom)+'</b> · <span style="color:var(--red)">'+fmt(c.credit)+'</span><br><small style="color:var(--text2)">'+x.jours+' j sans paiement'+(x.relance!=null?' · relancé '+(x.relance===0?'aujourd\'hui':'il y a '+x.relance+' j'):'')+'</small></div>'
+        +(c.tel?'<button class="btn btn-'+(x.relance===0?'ghost':'green')+' btn-xs" onclick="empRelancer(\''+escapeHtml(c.id)+'\',this)">📤 Relancer</button>':'<small style="color:var(--text2)">pas de n°</small>')+'</div>';}).join('')
+    +'</div>'+(l.length>25?'<small>… et '+(l.length-25)+' autres dans 💳 Créances.</small>':'');
+}
+function empRelancer(cid,btn){
+  const c=clientParId(cid);if(!c)return;
+  const b=c.boutique||session.boutique;const s=DB.settings[b]||{};
+  const msg='Bonjour '+c.nom+' 🙏\nPetit rappel amical de '+(s.nom||getBName(b))+' : il reste '+_fmtBase(c.credit)+' FCFA à régler sur vos achats.\n'
+    +'Vous pouvez passer en boutique ou payer par Wave / Orange Money'+(s.tel?' au '+s.tel:'')+'.\nMerci pour votre confiance !\n'+_empSignature(b);
+  _empWa(c.tel,msg);
+  c.relanceLe=new Date().toISOString();c._updated=Date.now();
+  try{logAction('Relance dette',c.nom+' '+c.credit+' (Ndimbal)');}catch(e){}
+  save();if(btn){btn.textContent='✅ Envoyé';btn.className='btn btn-ghost btn-xs';}
 }
 function empRecuFacture(fid){
   const f=(DB.factures||[]).find(x=>x.id===fid);if(!f)return;const c=clientParId(f.clientId);
