@@ -8879,13 +8879,89 @@ function _empDate(t){
   if(d<now&&!/demain|jours?|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|le \d/.test(t)&&heureDonnee)d.setDate(d.getDate()+1);
   return {d,heureDonnee};
 }
+// ── Wolof → français (Ndimbal comprend le wolof écrit ou dicté) ──
+const _EMP_WO_NB={benn:1,naar:2,nyaar:2,nett:3,nyett:3,neent:4,nyeent:4,juroom:5,fukk:10};
+const _EMP_WO_BTQ='(rahma|rayane|rayan|al amana|amana)';
+function _empWolof(t){
+  let w=' '+t+' ';
+  if(!/ (fey|fay|feyna|fayna|feynaa|faynaa|naata|nyaata|niata|nata|jaay|jay|jaaye|jaayna|jend|jende|yokk|yokkal|yokal|yokkul|dugal|duggal|dougal|dugalal|fattali|fatali|fattalil|fattaliku|tej|tejal|ubbi|ubbil|oubi|wone|bor|boor|tey|tay|elleg|elek|ellek|demb|lepp|yepp|bepp|gane|ganne|yonne|yonnee|yobbu|yobu|toxal|kees|ndimbal ma|lan nga|lan ngay) /.test(w))return null;
+  const R=(a,b)=>{w=w.replace(a,b);};
+  // Orthographes collées / variantes
+  R(/ (fey|fay)naa /g,' fey naa ');R(/ (fey|fay)na /g,' fey na ');R(/ fay /g,' fey ');R(/ jaayna /g,' jaay na ');
+  R(/ (nyaata|niata|nata) /g,' naata ');R(/ (boor) /g,' bor ');R(/ (lep|yep|yepp|bepp) /g,' lepp ');R(/ (dess) /g,' des ');R(/ (kes) /g,' kees ');
+  // Nombres
+  R(/ juroom (benn|naar|nyaar|nett|nyett|neent|nyeent) /g,(m,x)=>' '+(5+_EMP_WO_NB[x])+' ');
+  R(/ (naar|nyaar|nett|nyett|neent|nyeent|juroom) fukk /g,(m,x)=>' '+(_EMP_WO_NB[x]*10)+' ');
+  for(let i=0;i<2;i++)R(/ (benn|naar|nyaar|nett|nyett|neent|nyeent|juroom|fukk) /g,(m,x)=>' '+_EMP_WO_NB[x]+' ');
+  // Temps
+  R(/ (tey|tay) /g,' aujourd hui ');R(/ (elleg|elek|ellek|ellegi) /g,' demain ');R(/ demb /g,' hier ');
+  R(/ (ci )?ngoon /g,' ce soir ');R(/ (ci )?suba /g,' ce matin ');R(/ (ayu ?bes bi|ayubes bii) /g,' cette semaine ');R(/ weer wi /g,' ce mois ');
+  R(/ (ci|ak|ci kaw) (wave|orange money|orange|om|cash|especes|carte|free money|free) /g,' en $2 ');
+  const vide=x=>x.replace(/\b(naata|la|laa|nga|nu|nyu|moo|mo|ko|des|am|ci|fi|ca|ba|bi|yi|wi|gi|li|mu|yu|nyoo|noo|jaay|jaaye|jay|na|naa|dafa|da fa|def|dem|jem|yobbu|ko|leen|rek|sax)\b/g,' ').replace(/\s+/g,' ').trim();
+  const per=()=>{const m=w.match(/ (aujourd hui|hier|cette semaine|ce mois)/);return m?' '+m[1]:'';};
+  const btq=()=>{const m=w.match(new RegExp(' '+_EMP_WO_BTQ+' '));return m?' chez '+m[1]:'';};
+  let m;
+  // Aide
+  if(/ lan (nga|ngay|ngeen) (men|mene|xam|di) /.test(w)||/ ndimbal ma /.test(w)&&!/\d/.test(w))return 'aide';
+  // Ventes / bénéfice
+  if(/ naata /.test(w)&&/ (gane|ganne|benefice) /.test(w))return 'benefice'+per()+btq();
+  if(/ naata /.test(w)&&/ (jaay|jaaye|jay) /.test(w))return 'combien j ai vendu'+per()+btq();
+  // Clôture / ouvrir
+  if(/ (tej|tejal|tejj)( ma| nu)? (kees|caisse) /.test(w))return 'cloture la caisse';
+  if((m=w.match(/^ (ubbi|ubbil|oubi|oubil|wone|wonel|wone ma|wonel ma) (ma )?(.+) $/)))return 'ouvre '+m[3].trim();
+  // Rappel
+  if((m=w.match(/^ (fattali|fatali|fattalil|fattaliku|fattal)( ma| nu| ko)? (.*) $/))){
+    let r=m[3].replace(/ ci (\d)/g,' a $1').replace(/^ci (\d)/,'a $1').replace(/\bwoo\b/g,'appeler').replace(/\bjend\b/g,'acheter').replace(/\byonne\b/g,'envoyer').replace(/\bfey\b/g,'payer');
+    return 'rappelle moi '+r.trim();
+  }
+  // Dépense : « fey naa courant 15000 », « jend naa essence 2000 »
+  if((m=w.match(/^ (?:man )?(fey|jend|jende) naa (.+) $/))){
+    const n=_empNombre(m[2]);const lib=m[2].replace(/\d[\d\s.]*(mille)?/g,' ').replace(/\b(f|fcfa|francs?|ci|ak)\b/g,' ').replace(/\s+/g,' ').trim();
+    if(n)return 'depense '+n+' '+(lib||'depense');
+  }
+  // Paiement d'un client : « Moussa fey na 2000 ci wave », « Awa fey na bor bi lepp »
+  if((m=w.match(/^ (.+?) (?:dafa |da fa )?fey(?:e)? (?:na )?(?:ma |nu |sa |bor bi |bor am )?(.*) $/))&&!/^ (fey|man) /.test(w)){
+    const nom=m[1].replace(/^(kiliyaan|kilian|client|cliente) /,'').trim(),reste=m[2];
+    if(/\blepp\b/.test(reste)||/^bor\b/.test(reste)&&!/\d/.test(reste))return nom+' a tout paye';
+    const n=_empNombre(reste);
+    const md=reste.match(/\ben (wave|orange money|orange|om|cash|especes|carte|free money|free)\b/);
+    if(n)return nom+' a paye '+n+(md?' en '+md[1]:'');
+    return nom+' a paye';
+  }
+  // Dette d'un client : « Moussa bor na naata », « nyan nyoo am bor »
+  if(/ bor /.test(w)){
+    const nom=vide(w.replace(/ bor /g,' ').replace(/ (nan|nyan|kan) /g,' '));
+    return nom?'dette '+nom:'qui doit';
+  }
+  // Transfert : « yonnee 5 câble ci Rahma dem Amana »
+  if(/^ (yonne|yonnee|yobbu|yobu|toxal|toxalal|jele) /.test(w)){
+    const bs=[...w.matchAll(new RegExp(' '+_EMP_WO_BTQ+'(?= )','g'))].map(x=>x[1]);
+    if(bs.length>=2){
+      const n=_empNombre(w)||'';const prod=vide(w.replace(/^ (yonne|yonnee|yobbu|yobu|toxal|toxalal|jele) /,' ').replace(new RegExp(' '+_EMP_WO_BTQ+'(?= )','g'),' ').replace(/\d+/g,' '));
+      return 'transfere '+n+' '+prod+' de '+bs[0]+' a '+bs[1];
+    }
+  }
+  // Ajouter du stock : « yokkal 10 câble ci Al Amana »
+  if((m=w.match(/^ (yokk|yokkal|yokal|yokkul|dugal|duggal|dougal|dugalal) (.+) $/))){
+    let r=m[2].replace(new RegExp('\\b(ci|fi|ca|ba) '+_EMP_WO_BTQ+'\\b','g'),'chez $2');
+    return 'ajoute '+r;
+  }
+  // Stock / prix : « nyaata câble moo des ci Rayane », « nyaata la pochette bi »
+  if(/ naata /.test(w)){
+    const prod=vide(w.replace(new RegExp(' '+_EMP_WO_BTQ+'(?= )','g'),' '));
+    if(/ des /.test(w))return 'combien de '+prod+btq();
+    if(prod)return 'prix de '+prod;
+  }
+  return w.trim();
+}
 const _empChef=()=>session.user?.role==='admin'||session.user?.role==='superviseur';
 function _empPeutStock(){return _empChef()||hasPerm('transfert')||hasPerm('stock');}
 
 // ── Comprendre un ordre → réponse ou action à confirmer ──
 function empComprendre(texte){
-  const brut=String(texte||'').trim();const t=_empNorm(brut);
+  let brut=String(texte||'').trim();let t=_empNorm(brut);
   if(!t)return null;
+  {const w=_empWolof(t);if(w){t=_empNorm(w);brut=w;}}
   // Son nom
   if(/(comment tu t appelles|ton nom|qui es.?tu|tu t appelles comment|c est quoi ton nom)/.test(t)&&!/(appelle.?toi|ton nom (est|sera|c est) )/.test(t))
     return {rep:'Je m\'appelle <b>'+escapeHtml(empNom())+'</b> 👔, votre assistant. « Ndimbal » veut dire « l\'aide » en wolof.'};
@@ -8898,7 +8974,7 @@ function empComprendre(texte){
   }
   // Aide
   if(/^(aide|help|\?|que sais.?tu faire|tu sais faire quoi|que peux.?tu faire|qu est.?ce que tu (sais|peux) faire)/.test(t))
-    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>encaisser</b> : « Moussa a payé 5000 en wave », « solde la dette de Moussa », « avance 10000 de Moussa », « factures de Moussa », « nouvelle facture pour Moussa »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches »<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »'};
+    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>encaisser</b> : « Moussa a payé 5000 en wave », « solde la dette de Moussa », « avance 10000 de Moussa », « factures de Moussa », « nouvelle facture pour Moussa »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches »<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »<br>• <b>en wolof</b> 🇸🇳 : « Moussa fey na 2000 ci wave », « ñaata câble moo des ci Rayane », « ñaata laa jaay tey », « yokkal 10 câble ci Amana », « fattali ma ëllëg 10h woo fournisseur », « fey naa courant 15000 », « tëj kees bi »'};
   // Formation
   if(/(comment|apprend|forme|formation|explique|montre.?moi|c est quoi|tuto|je veux savoir|aide.?moi a)/.test(t)){
     const g=Object.entries(EMP_GUIDES).map(([k,g])=>({k,g,s:g.mots.filter(m=>new RegExp('(^|\\s)'+_empNorm(m)+'(s|r|e)?(\\s|$)').test(t)).reduce((a,m)=>a+m.length,0)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s)[0];
@@ -8951,10 +9027,10 @@ function empComprendre(texte){
   }
   // Ajouter du stock (réception)
   const _recuClient=(()=>{const m=t.match(/^(?:j ai recu|on a recu|nous avons recu|recu)\s+[\d\s.]+(?:mille)?\s*(?:f|fcfa|francs?)?\s+(?:de|d|du client)\s+(.+)$/);return !!(m&&(DB.clients||[]).some(c=>c&&_clientCorrespond(c,m[1])));})();
-  if(/^(ajoute|ajouter|recu|j ai recu|nous avons recu|reception|rentre|mets?|entre)\b/.test(t)&&_empNombre(t)&&!/client|depense|rappel|prix/.test(t)&&!_recuClient){
+  if(/^(ajoute|ajouter|recu|j ai recu|nous avons recu|reception|rentre|mets?|entre|stock(?= \d))\b/.test(t)&&_empNombre(t)&&!/client|depense|rappel|prix/.test(t)&&!_recuClient){
     if(!_empPeutStock())return {rep:'⛔ Seul l\'administrateur ou une personne autorisée peut ajouter du stock.'};
     const q=_empNombre(t);const b=_empBoutique(t)||session.boutique||'B1';
-    const reste=t.replace(/^(ajoute|ajouter|recu|j ai recu|nous avons recu|reception|rentre|mets?|entre)\b/,'').replace(/\b(a|chez|pour|dans)\s+(rahma|rayane|al amana|amana)\b/g,'').replace(/\b(rahma|rayane|al amana|amana)\b/g,'');
+    const reste=t.replace(/^(ajoute|ajouter|recu|j ai recu|nous avons recu|reception|rentre|mets?|entre|stock(?= \d))\b/,'').replace(/\b(a|chez|pour|dans)\s+(rahma|rayane|al amana|amana)\b/g,'').replace(/\b(rahma|rayane|al amana|amana)\b/g,'');
     const ps=_empProduit(reste);
     if(!ps.length)return {rep:'Je ne trouve pas ce produit. Si c\'est un nouveau produit, créez-le d\'abord dans 📦 Produits → + Ajouter.'};
     const p=ps[0];
@@ -9342,6 +9418,7 @@ async function _empIAIntelligent(question){
     +'Réponds en français simple, chaleureux et court (3 à 6 phrases ou une petite liste), avec des chiffres précis tirés des DONNÉES ci-dessous ; n\'invente jamais un chiffre ; si une donnée manque, dis-le. Montants en F CFA avec espaces (15 000 F). '
     +(admin?'':'IMPORTANT : l\'utilisateur n\'est pas administrateur : ne donne JAMAIS de bénéfice, marge, prix d\'achat ni dépenses. ')
     +'Tu peux aussi donner des conseils de commerçant (quoi commander, quand relancer, comment vendre plus). '
+    +'L\'utilisateur peut écrire en wolof (ou mélanger wolof et français) : comprends-le ; si la question est en wolof, réponds en wolof simple suivi de la traduction en français ; la ligne ORDRE reste toujours en français. '
     +'Si l\'utilisateur demande une ACTION dans le logiciel, ajoute à la fin une ligne « ORDRE: » suivie d\'UNE commande parmi : ajoute N PRODUIT à BOUTIQUE | transfère N PRODUIT de BOUTIQUE à BOUTIQUE | prix de PRODUIT N | crée le client NOM TEL | dépense N MOTIF | rappelle-moi QUAND de QUOI | NOM a payé N en MODE | solde la dette de NOM | nouvelle facture pour NOM | ouvre PAGE | clôture la caisse | comment faire SUJET. Utilise les noms exacts des produits et clients des données. Sinon n\'écris pas de ligne ORDRE.\n\nDONNÉES :\n'+_empContexte();
   const msgs=[..._empHisto.slice(-6),{role:'user',content:question}];
   try{
