@@ -8886,7 +8886,7 @@ const _EMP_WO_NB={benn:1,naar:2,nyaar:2,nett:3,nyett:3,neent:4,nyeent:4,juroom:5
 const _EMP_WO_BTQ='(rahma|rayane|rayan|al amana|amana)';
 function _empWolof(t){
   let w=' '+t+' ';
-  if(!/ (fey|fay|feyna|fayna|feynaa|faynaa|naata|nyaata|niata|nata|jaay|jay|jaaye|jaayna|jaayal|jend|jende|yokk|yokkal|yokal|yokkul|dugal|duggal|dougal|dugalal|fattali|fatali|fattalil|fattaliku|tej|tejal|ubbi|ubbil|oubi|wone|bor|boor|tey|tay|elleg|elek|ellek|demb|lepp|yepp|bepp|gane|ganne|yonne|yonnee|yobbu|yobu|toxal|kees|ndimbal ma|lan nga|lan ngay|naka|xew) /.test(w))return null;
+  if(!/ (fey|fay|feyna|fayna|feynaa|faynaa|naata|nyaata|niata|nata|jaay|jay|jaaye|jaayna|jaayal|jend|jende|yokk|yokkal|yokal|yokkul|dugal|duggal|dougal|dugalal|fattali|fatali|fattalil|fattaliku|tej|tejal|ubbi|ubbil|oubi|wone|bor|boor|tey|tay|elleg|elek|ellek|demb|lepp|yepp|bepp|gane|ganne|yonne|yonnee|yobbu|yobu|toxal|kees|ndimbal ma|lan nga|lan ngay|naka|xew|wara) /.test(w))return null;
   const R=(a,b)=>{w=w.replace(a,b);};
   // Orthographes collées / variantes
   R(/ (fey|fay)naa /g,' fey naa ');R(/ (fey|fay)na /g,' fey na ');R(/ fay /g,' fey ');R(/ jaayna /g,' jaay na ');
@@ -8906,6 +8906,8 @@ function _empWolof(t){
   // Aide
   if(/ lan (nga|ngay|ngeen) (men|mene|xam|di) /.test(w)||/ ndimbal ma /.test(w)&&!/\d/.test(w))return 'aide';
   if(/ naka (bes bi|tey|aujourd hui|liggey bi) /.test(w)||/ (lan moo|lan mo) xew aujourd hui /.test(w))return 'resume du jour';
+  if(/ (wara|dafa wara|war) (jend|jende) /.test(w)||/ lan laa (wara )?jend /.test(w))return 'quoi commander';
+  if(/ (yonne|yonnee|yobbu|toxal) /.test(w)&&!/\d/.test(w)&&/ lan /.test(w))return 'transferts conseilles';
   // Ventes / bénéfice
   if(/ naata /.test(w)&&/ (gane|ganne|benefice) /.test(w))return 'benefice'+per()+btq();
   if(/ naata /.test(w)&&/ (jaay|jaaye|jay) /.test(w))return 'combien j ai vendu'+per()+btq();
@@ -8984,7 +8986,7 @@ function empComprendre(texte){
   }
   // Aide
   if(/^(aide|help|\?|que sais.?tu faire|tu sais faire quoi|que peux.?tu faire|qu est.?ce que tu (sais|peux) faire)/.test(t))
-    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>vendre</b> : « vends 2 câble type C et 1 pochette à Moussa en wave » (je remplis la caisse)<br>• <b>encaisser</b> : « Moussa a payé 5000 en wave », « solde la dette de Moussa », « avance 10000 de Moussa », « factures de Moussa », « nouvelle facture pour Moussa »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches », « qui relancer ? » (dettes à relancer sur WhatsApp), « résumé du jour » (envoyé aussi chaque soir à 19h30 à l\'administrateur)<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »<br>• <b>en wolof</b> 🇸🇳 : « Moussa fey na 2000 ci wave », « ñaata câble moo des ci Rayane », « ñaata laa jaay tey », « yokkal 10 câble ci Amana », « fattali ma ëllëg 10h woo fournisseur », « fey naa courant 15000 », « tëj kees bi »'};
+    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>vendre</b> : « vends 2 câble type C et 1 pochette à Moussa en wave » (je remplis la caisse)<br>• <b>encaisser</b> : « Moussa a payé 5000 en wave », « solde la dette de Moussa », « avance 10000 de Moussa », « factures de Moussa », « nouvelle facture pour Moussa »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches », « qui relancer ? » (dettes à relancer sur WhatsApp), « résumé du jour » (envoyé aussi chaque soir à 19h30 à l\'administrateur)<br>• <b>stock</b> : « quoi commander ? » (liste pour le fournisseur), « transferts conseillés »<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »<br>• <b>en wolof</b> 🇸🇳 : « Moussa fey na 2000 ci wave », « ñaata câble moo des ci Rayane », « ñaata laa jaay tey », « yokkal 10 câble ci Amana », « fattali ma ëllëg 10h woo fournisseur », « fey naa courant 15000 », « tëj kees bi »'};
   // Formation
   if(/(comment|apprend|forme|formation|explique|montre.?moi|c est quoi|tuto|je veux savoir|aide.?moi a)/.test(t)){
     const g=Object.entries(EMP_GUIDES).map(([k,g])=>({k,g,s:g.mots.filter(m=>new RegExp('(^|\\s)'+_empNorm(m)+'(s|r|e)?(\\s|$)').test(t)).reduce((a,m)=>a+m.length,0)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s)[0];
@@ -9008,6 +9010,10 @@ function empComprendre(texte){
   }
   if(/(resume|bilan|point|recap|recapitulatif|rapport) (du |de la |de )?(jour|journee|soir|aujourd hui)|^(resume|bilan|recap)$|comment s est passe(e)? (la journee|aujourd hui)/.test(t))
     return {html:empResumeJour()};
+  if(/(quoi|que|qu est.?ce qu il faut|ce qu il faut) (commander|acheter|racheter)|liste (de|des) commandes?|commande fournisseur|bon de commande|produits? a commander|a commander|reapprovisionn|reassort/.test(t))
+    return {html:empCommandeHtml()};
+  if(/transferts? (conseilles?|a faire|suggeres?|proposes?|utiles?)|equilibrer (le |les )?stocks?|(quoi|que) transferer|repartir (le |les )?stocks?/.test(t))
+    return {html:empTransfertsHtml()};
   // Navigation
   const mOuv=t.match(/^(ouvre|ouvrir|va (a|aux|dans|sur)|aller (a|aux)|montre|affiche|emmene.?moi (a|aux))\s*(la|le|les|l)?\s*(.+)$/);
   if(mOuv&&!/comment/.test(t)){
@@ -9350,6 +9356,9 @@ function _empVerifications(){
     if(bas.length)out.push('📦 <b>'+bas.length+'</b> produit(s) presque épuisé(s) chez '+escapeHtml(getBName(b))+' : '+bas.slice(0,4).map(p=>escapeHtml(p.nom)+' ('+sB(p,b)+')').join(', ')+(bas.length>4?'…':'')+' — <a href="#" onclick="nav(\'commandes\');empFermer();return false">voir à commander</a>');}catch(e){}
   try{const vieux=empAReLancer(15).filter(x=>x.relance==null||x.relance>=7).map(x=>x.c);
     if(vieux.length)out.push('📞 <b>'+vieux.length+'</b> client(s) à relancer ('+fmt(vieux.reduce((s,c)=>s+(Number(c.credit)||0),0))+', sans paiement depuis 15 jours) — <a href="#" onclick="_empRepondre({html:empRelancesHtml()});return false">voir et relancer</a>');}catch(e){}
+  try{if(_empChef()){const n=empACommander().filter(x=>x.jours<7).length,tr=empTransfertsConseilles().length;
+    if(n)out.push('📦 <b>'+n+'</b> produit(s) bientôt en rupture — <a href="#" onclick="_empRepondre({html:empCommandeHtml()});return false">liste de commande</a>');
+    if(tr)out.push('🔄 <b>'+tr+'</b> transfert(s) conseillé(s) entre boutiques — <a href="#" onclick="_empRepondre({html:empTransfertsHtml()});return false">voir</a>');}}catch(e){}
   try{const cid=session.caisse;const h=new Date().getHours();
     if(cid&&h>=18&&!(DB.clotures||[]).some(c=>c.caisse===cid&&c.date===today()))out.push('🏁 La caisse n\'est pas encore clôturée aujourd\'hui — <a href="#" onclick="empEnvoyer(\'clôture la caisse\');return false">clôturer</a>');}catch(e){}
   try{const obj=objectifBoutique(b);const ca=(DB.factures||[]).filter(f=>f.boutique===b&&String(f.date).startsWith(today())).reduce((s,f)=>s+(Number(f.total)||0),0);
@@ -9405,6 +9414,61 @@ function empSurveiller(){
       _empAjouter('bot','🏁 Il est 19h15 : pensez à <b>clôturer la caisse</b> avant de fermer. <button class="btn btn-gold btn-xs" onclick="empEnvoyer(\'clôture la caisse\')">Clôturer</button>');_empBadge(1);
     }
   }catch(e){}
+}
+// ── Stock : liste de commande et transferts conseillés ──
+function _empVentes30(){
+  const lim=Date.now()-30*86400000,v={};
+  (DB.factures||[]).forEach(f=>{if(!f||!f.date||new Date(f.date).getTime()<lim)return;(f.items||[]).forEach(i=>{if(!i||!i.id)return;
+    const o=v[i.id]=v[i.id]||{tot:0};const q=Number(i.qty)||0;o.tot+=q;o[f.boutique]=(o[f.boutique]||0)+q;});});
+  return v;
+}
+function empACommander(){
+  const v=_empVentes30(),out=[];
+  (DB.produits||[]).forEach(p=>{const o=v[p.id];if(!o||!o.tot)return;const vel=o.tot/30,st=sTot(p),jours=vel?st/vel:999;
+    if(jours>=14)return;let q=Math.ceil(vel*30-st);if(q<1)q=1;if(q>10)q=Math.ceil(q/5)*5;
+    out.push({p,vendus:o.tot,stock:st,jours:Math.floor(jours),q});});
+  return out.sort((a,b)=>a.jours-b.jours||b.vendus-a.vendus);
+}
+function empCommandeHtml(){
+  const l=empACommander();const admin=session.user?.role==='admin';
+  if(!l.length)return '✅ Rien d\'urgent à commander : chaque produit vendu ces 30 derniers jours a au moins 2 semaines de stock.';
+  const cout=l.reduce((s,x)=>s+x.q*(Number(x.p.achat)||0),0);
+  return '📦 <b>'+l.length+'</b> produit(s) à commander <small>(calculé sur les ventes des 30 derniers jours, pour avoir 1 mois de stock)</small>'
+    +'<div style="margin-top:5px">'+l.slice(0,30).map(x=>'<div style="padding:4px 0;border-bottom:1px solid var(--border)"><b>'+escapeHtml(x.p.nom)+'</b> → commander <b style="color:var(--gold)">'+x.q+'</b><br><small style="color:var(--text2)">'
+      +(x.stock<=0?'<span style="color:var(--red)">rupture</span>':'stock '+x.stock+' (≈ '+x.jours+' j)')+' · vendus 30 j : '+x.vendus+(admin&&Number(x.p.achat)?' · ≈ '+fmt(x.q*x.p.achat):'')+'</small></div>').join('')+'</div>'
+    +(admin&&cout?'<div style="margin-top:4px">💵 Budget estimé : <b>'+fmt(cout)+'</b></div>':'')
+    +'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">'+(DB.fournisseurs||[]).filter(f=>f&&f.tel).slice(0,6).map(f=>'<button class="btn btn-green btn-xs" onclick="empCommandeWa(\''+escapeHtml(f.id)+'\')">📤 '+escapeHtml(f.nom)+'</button>').join('')
+    +'<button class="btn btn-ghost btn-xs" onclick="empCommandeWa()">📤 Envoyer à un autre</button></div>';
+}
+function empCommandeWa(fid){
+  const l=empACommander();if(!l.length)return;const f=fid?(DB.fournisseurs||[]).find(x=>x.id===fid):null;
+  const b=session.boutique&&session.boutique!=='all'?session.boutique:'B1';
+  const txt='Bonjour'+(f?' '+f.nom:'')+' 🙏\nVoici notre commande :\n'+l.map(x=>'• '+x.p.nom+' : '+x.q).join('\n')+'\nMerci de nous confirmer les prix et la disponibilité.\n'+_empSignature(b);
+  if(f)_empWa(f.tel,txt);else window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+}
+function empTransfertsConseilles(){
+  const v=_empVentes30(),bs=BTQS(),out=[];
+  (DB.produits||[]).forEach(p=>{const o=v[p.id]||{};
+    const info=bs.map(b=>{const s=sB(p,b),vb=o[b]||0;return {b,s,v:vb,besoin:vb>0?Math.max(s<=0?1:0,Math.ceil(vb/30*14)-s):0,surplus:s>0?s-Math.ceil(vb/30*21):0};});
+    const donneurs=info.filter(x=>x.surplus>0).sort((a,b)=>b.surplus-a.surplus);
+    info.filter(x=>x.besoin>0).sort((a,b)=>b.besoin-a.besoin).forEach(r=>{
+      const d=donneurs.find(x=>x.surplus>0&&x.b!==r.b);if(!d)return;
+      const q=Math.min(d.surplus,r.besoin);if(q<=0)return;d.surplus-=q;
+      out.push({p,q,de:d.b,vers:r.b,sDe:d.s,sVers:r.s,vVers:r.v,vDe:d.v});});
+  });
+  return out.sort((a,b)=>b.vVers-a.vVers).slice(0,20);
+}
+function empTransfertsHtml(){
+  const l=empTransfertsConseilles();
+  if(!l.length)return '✅ Aucun transfert conseillé : le stock est bien réparti entre les boutiques.';
+  return '🔄 <b>'+l.length+'</b> transfert(s) conseillé(s) <small>(stock qui dort dans une boutique alors qu\'il se vend dans une autre)</small>'
+    +'<div style="margin-top:5px">'+l.map(x=>'<div style="display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--border)"><div style="flex:1;min-width:0"><b>'+x.q+' × '+escapeHtml(x.p.nom)+'</b><br><small style="color:var(--text2)">'
+      +escapeHtml(nomCourtB(x.de))+' ('+x.sDe+', vendus 30 j : '+x.vDe+') → '+escapeHtml(nomCourtB(x.vers))+' ('+x.sVers+', vendus 30 j : '+x.vVers+')</small></div>'
+      +(_empPeutStock()?'<button class="btn btn-gold btn-xs" onclick="empProposerTransfert(\''+escapeHtml(x.p.id)+'\','+x.q+',\''+x.de+'\',\''+x.vers+'\')">🔄 Transférer</button>':'')+'</div>').join('')+'</div>';
+}
+function empProposerTransfert(pid,q,bS,bD){
+  const p=(DB.produits||[]).find(x=>x.id===pid);if(!p)return;
+  _empRepondre({action:{type:'transfert',pid,q,bS,bD,autres:[],resume:'🔄 Transférer <b>'+q+' × '+escapeHtml(p.nom)+'</b> de '+escapeHtml(getBName(bS))+' ('+sB(p,bS)+') vers '+escapeHtml(getBName(bD))+' ('+sB(p,bD)+')'}});
 }
 // ── Résumé du soir (administrateur seulement) ──
 function _empResumeDonnees(){
