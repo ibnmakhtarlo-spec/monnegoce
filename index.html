@@ -8886,7 +8886,7 @@ const _EMP_WO_NB={benn:1,naar:2,nyaar:2,nett:3,nyett:3,neent:4,nyeent:4,juroom:5
 const _EMP_WO_BTQ='(rahma|rayane|rayan|al amana|amana)';
 function _empWolof(t){
   let w=' '+t+' ';
-  if(!/ (fey|fay|feyna|fayna|feynaa|faynaa|naata|nyaata|niata|nata|jaay|jay|jaaye|jaayna|jend|jende|yokk|yokkal|yokal|yokkul|dugal|duggal|dougal|dugalal|fattali|fatali|fattalil|fattaliku|tej|tejal|ubbi|ubbil|oubi|wone|bor|boor|tey|tay|elleg|elek|ellek|demb|lepp|yepp|bepp|gane|ganne|yonne|yonnee|yobbu|yobu|toxal|kees|ndimbal ma|lan nga|lan ngay) /.test(w))return null;
+  if(!/ (fey|fay|feyna|fayna|feynaa|faynaa|naata|nyaata|niata|nata|jaay|jay|jaaye|jaayna|jaayal|jend|jende|yokk|yokkal|yokal|yokkul|dugal|duggal|dougal|dugalal|fattali|fatali|fattalil|fattaliku|tej|tejal|ubbi|ubbil|oubi|wone|bor|boor|tey|tay|elleg|elek|ellek|demb|lepp|yepp|bepp|gane|ganne|yonne|yonnee|yobbu|yobu|toxal|kees|ndimbal ma|lan nga|lan ngay) /.test(w))return null;
   const R=(a,b)=>{w=w.replace(a,b);};
   // Orthographes collées / variantes
   R(/ (fey|fay)naa /g,' fey naa ');R(/ (fey|fay)na /g,' fey na ');R(/ fay /g,' fey ');R(/ jaayna /g,' jaay na ');
@@ -8943,6 +8943,12 @@ function _empWolof(t){
       return 'transfere '+n+' '+prod+' de '+bs[0]+' a '+bs[1];
     }
   }
+  // Vente : « jaayal Moussa 2 câble ci wave », « jaayal 2 câble Moussa »
+  if((m=w.match(/^ (jaayal|jaayalal|jaayel) (.+) $/))){
+    let r=m[2];const mc=r.match(/^(.+?) (\d.+)$/);
+    if(mc&&(DB.clients||[]).some(c=>c&&_clientCorrespond(c,mc[1])))r=mc[2]+' a '+mc[1];
+    return 'vends '+r.replace(/ en (wave|orange money|orange|om|cash|especes|carte|free money|free)\b(.*)$/,'$2 en $1').replace(/\s+/g,' ').trim();
+  }
   // Ajouter du stock : « yokkal 10 câble ci Al Amana »
   if((m=w.match(/^ (yokk|yokkal|yokal|yokkul|dugal|duggal|dougal|dugalal) (.+) $/))){
     let r=m[2].replace(new RegExp('\\b(ci|fi|ca|ba) '+_EMP_WO_BTQ+'\\b','g'),'chez $2');
@@ -8976,7 +8982,7 @@ function empComprendre(texte){
   }
   // Aide
   if(/^(aide|help|\?|que sais.?tu faire|tu sais faire quoi|que peux.?tu faire|qu est.?ce que tu (sais|peux) faire)/.test(t))
-    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>encaisser</b> : « Moussa a payé 5000 en wave », « solde la dette de Moussa », « avance 10000 de Moussa », « factures de Moussa », « nouvelle facture pour Moussa »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches »<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »<br>• <b>en wolof</b> 🇸🇳 : « Moussa fey na 2000 ci wave », « ñaata câble moo des ci Rayane », « ñaata laa jaay tey », « yokkal 10 câble ci Amana », « fattali ma ëllëg 10h woo fournisseur », « fey naa courant 15000 », « tëj kees bi »'};
+    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>vendre</b> : « vends 2 câble type C et 1 pochette à Moussa en wave » (je remplis la caisse)<br>• <b>encaisser</b> : « Moussa a payé 5000 en wave », « solde la dette de Moussa », « avance 10000 de Moussa », « factures de Moussa », « nouvelle facture pour Moussa »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches »<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »<br>• <b>en wolof</b> 🇸🇳 : « Moussa fey na 2000 ci wave », « ñaata câble moo des ci Rayane », « ñaata laa jaay tey », « yokkal 10 câble ci Amana », « fattali ma ëllëg 10h woo fournisseur », « fey naa courant 15000 », « tëj kees bi »'};
   // Formation
   if(/(comment|apprend|forme|formation|explique|montre.?moi|c est quoi|tuto|je veux savoir|aide.?moi a)/.test(t)){
     const g=Object.entries(EMP_GUIDES).map(([k,g])=>({k,g,s:g.mots.filter(m=>new RegExp('(^|\\s)'+_empNorm(m)+'(s|r|e)?(\\s|$)').test(t)).reduce((a,m)=>a+m.length,0)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s)[0];
@@ -9026,6 +9032,38 @@ function empComprendre(texte){
     if(sB(p,bS)<q)return {rep:'⚠️ Stock insuffisant : '+escapeHtml(p.nom)+' n\'a que <b>'+sB(p,bS)+'</b> chez '+escapeHtml(getBName(bS))+'.'};
     return {action:{type:'transfert',pid:p.id,q,bS,bD,autres:ps.slice(1,4).map(x=>x.nom),
       resume:'🔄 Transférer <b>'+q+' × '+escapeHtml(p.nom)+'</b> de '+escapeHtml(getBName(bS))+' ('+sB(p,bS)+') vers '+escapeHtml(getBName(bD))+' ('+sB(p,bD)+')'}};
+  }
+  // Vente à la voix : « vends 2 câble type C et 1 pochette à Moussa en wave » → panier prêt
+  {
+    const mV=t.match(/^(?:vends?|vendre|vente(?: de)?|encaisse(?:r)? la vente(?: de)?|(?:mets?|ajoute) (?:dans|au) (?:le )?panier|panier)\s+(.+)$/)||t.match(/^(?:mets?|ajoute)\s+(.+?)\s+(?:dans|au) (?:le )?panier(.*)$/);
+    if(mV&&!/^(?:vends? |vendre )?(?:combien|quoi|ce que)/.test(mV[1])){
+      let r=(mV[1]+' '+(mV[2]||'')).replace(/\s+/g,' ').trim();
+      const MODES={wave:'wave','orange money':'orange',orange:'orange',om:'orange',carte:'carte',especes:'especes',espece:'especes',cash:'especes',liquide:'especes','free money':'mobile',free:'mobile',mobile:'mobile',credit:'credit','a credit':'credit',acompte:'acompte',avance:'acompte'};
+      let mode=null;const mm=r.match(/\b(?:en|par|avec|a|au)?\s*(orange money|free money|wave|orange|om|carte|especes|espece|cash|liquide|free|mobile|credit|acompte|avance)\s*$/);
+      if(mm){mode=MODES[mm[1]];r=r.slice(0,mm.index).trim();}
+      let cli=null;const mc=r.match(/\s(?:a|pour|au client|a la cliente|au nom de)\s+(.+)$/);
+      if(mc){const cands=(DB.clients||[]).filter(c=>c&&_clientCorrespond(c,mc[1].trim()));if(cands.length){cli=cands.find(c=>_norm(c.nom)===_norm(mc[1].trim()))||cands[0];r=r.slice(0,mc.index).trim();}
+        else if(!_empProduit(mc[1]).length)return {rep:'Je ne trouve pas le client « '+escapeHtml(mc[1])+' ». Créez-le d\'abord : « crée le client '+escapeHtml(mc[1])+' 77… ».'};}
+      const bq=session.boutique&&session.boutique!=='all'?session.boutique:'B1';
+      const lignes=[],manque=[];
+      for(const morceau of r.split(/\s*(?:,|\bet\b|\bak\b|\bplus\b|\+)\s*/).filter(Boolean)){
+        const q=_empNombre(morceau)||1;const ps=_empProduit(morceau);
+        if(!ps.length){manque.push(morceau);continue;}
+        const p=ps[0];lignes.push({pid:p.id,nom:p.nom,q,prix:p.prix,stock:sB(p,bq)});
+      }
+      if(!lignes.length)return {rep:'Je ne trouve pas ce produit. Exemple : « vends 2 câble type C à Moussa en wave ».'};
+      if(manque.length)return {rep:'Je ne trouve pas : <b>'+manque.map(escapeHtml).join(', ')+'</b>. Redites avec un autre mot du nom du produit.'};
+      const rupt=lignes.filter(l=>l.q>l.stock);
+      if(rupt.length)return {rep:'⚠️ Stock insuffisant chez '+escapeHtml(getBName(bq))+' : '+rupt.map(l=>escapeHtml(l.nom)+' ('+l.stock+')').join(', ')+'.'};
+      if((mode==='credit'||mode==='acompte')&&!cli)return {rep:'Pour une vente à crédit, dites le client : « vends 2 câble à Moussa à crédit ».'};
+      const tot=lignes.reduce((s,l)=>s+l.q*l.prix,0);
+      const nomMode={especes:'espèces',wave:'Wave',orange:'Orange Money',carte:'carte',mobile:'mobile',credit:'crédit',acompte:'acompte'};
+      return {action:{type:'vente',lignes:lignes.map(l=>({pid:l.pid,q:l.q})),cid:cli?.id||null,mode:mode||'especes',
+        resume:'🛒 Préparer la vente : '+lignes.map(l=>'<b>'+l.q+' × '+escapeHtml(l.nom)+'</b>').join(', ')+' = <b>'+fmt(tot)+'</b>'
+          +'<br>Client : '+(cli?'<b>'+escapeHtml(cli.nom)+'</b>':'<i>à choisir</i>')+' · Paiement : <b>'+(nomMode[mode||'especes'])+'</b>'
+          +(cart.length?'<br><span style="color:var(--gold)">⚠️ Le panier actuel sera remplacé.</span>':'')
+          +'<br><small>Je remplis la caisse, vous vérifiez et vous appuyez sur ✅ Valider.</small>'}};
+    }
   }
   // Ajouter du stock (réception)
   const _recuClient=(()=>{const m=t.match(/^(?:j ai recu|on a recu|nous avons recu|recu)\s+[\d\s.]+(?:mille)?\s*(?:f|fcfa|francs?)?\s+(?:de|d|du client)\s+(.+)$/);return !!(m&&(DB.clients||[]).some(c=>c&&_clientCorrespond(c,m[1])));})();
@@ -9133,6 +9171,20 @@ function empComprendre(texte){
 function empExecuter(a){
   if(!a)return '';
   const qui=session.user?.nom||session.user?.id||'?';
+  if(a.type==='vente'){
+    empFermer();try{nav('caisse');}catch(e){}
+    const bq=session.boutique&&session.boutique!=='all'?session.boutique:'B1';
+    cart=[];
+    a.lignes.forEach(l=>{const p=DB.produits.find(x=>x.id===l.pid);if(!p)return;const ms=sB(p,bq);const q=Math.min(l.q,ms);if(q<=0)return;
+      cart.push({id:p.id,nom:p.nom,prix:p.prix,achat:p.achat||0,unite:p.unite,qty:q,ms,_achatZero:(!p.achat||p.achat===0)});});
+    try{renderCart();}catch(e){}
+    if(a.cid){const c=clientParId(a.cid);if(c)try{selectPOSClient(c.id,c.nom);}catch(e){}}
+    const el=[...document.querySelectorAll('.paybtn')].find(b=>(b.getAttribute('onclick')||'').includes("'"+a.mode+"'"));
+    if(el)try{setPay(el,a.mode);}catch(e){}
+    try{toast('🛒 Panier prêt — vérifiez puis appuyez sur ✅ Valider','ok');}catch(e){}
+    setTimeout(()=>{try{document.querySelector('[onclick^="validerVente"]')?.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}},300);
+    return '✅ Panier prêt'+(a.cid?'':' — choisissez le client')+'. Vérifiez puis appuyez sur ✅ Valider & Encaisser.';
+  }
   if(a.type==='rappel'){
     DB.taches=DB.taches||[];
     DB.taches.push({id:'TCH'+Date.now().toString(36).toUpperCase(),titre:a.titre,date:a.date,type:'rappel',priorite:'normale',done:false,createdBy:qui,createdAt:new Date().toISOString(),pour:session.user?.id||''});
