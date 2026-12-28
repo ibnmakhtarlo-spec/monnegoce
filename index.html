@@ -8886,7 +8886,7 @@ const _EMP_WO_NB={benn:1,naar:2,nyaar:2,nett:3,nyett:3,neent:4,nyeent:4,juroom:5
 const _EMP_WO_BTQ='(rahma|rayane|rayan|al amana|amana)';
 function _empWolof(t){
   let w=' '+t+' ';
-  if(!/ (fey|fay|feyna|fayna|feynaa|faynaa|naata|nyaata|niata|nata|jaay|jay|jaaye|jaayna|jaayal|jend|jende|yokk|yokkal|yokal|yokkul|dugal|duggal|dougal|dugalal|fattali|fatali|fattalil|fattaliku|tej|tejal|ubbi|ubbil|oubi|wone|bor|boor|tey|tay|elleg|elek|ellek|demb|lepp|yepp|bepp|gane|ganne|yonne|yonnee|yobbu|yobu|toxal|kees|ndimbal ma|lan nga|lan ngay) /.test(w))return null;
+  if(!/ (fey|fay|feyna|fayna|feynaa|faynaa|naata|nyaata|niata|nata|jaay|jay|jaaye|jaayna|jaayal|jend|jende|yokk|yokkal|yokal|yokkul|dugal|duggal|dougal|dugalal|fattali|fatali|fattalil|fattaliku|tej|tejal|ubbi|ubbil|oubi|wone|bor|boor|tey|tay|elleg|elek|ellek|demb|lepp|yepp|bepp|gane|ganne|yonne|yonnee|yobbu|yobu|toxal|kees|ndimbal ma|lan nga|lan ngay|naka|xew) /.test(w))return null;
   const R=(a,b)=>{w=w.replace(a,b);};
   // Orthographes collées / variantes
   R(/ (fey|fay)naa /g,' fey naa ');R(/ (fey|fay)na /g,' fey na ');R(/ fay /g,' fey ');R(/ jaayna /g,' jaay na ');
@@ -8905,6 +8905,7 @@ function _empWolof(t){
   let m;
   // Aide
   if(/ lan (nga|ngay|ngeen) (men|mene|xam|di) /.test(w)||/ ndimbal ma /.test(w)&&!/\d/.test(w))return 'aide';
+  if(/ naka (bes bi|tey|aujourd hui|liggey bi) /.test(w)||/ (lan moo|lan mo) xew aujourd hui /.test(w))return 'resume du jour';
   // Ventes / bénéfice
   if(/ naata /.test(w)&&/ (gane|ganne|benefice) /.test(w))return 'benefice'+per()+btq();
   if(/ naata /.test(w)&&/ (jaay|jaaye|jay) /.test(w))return 'combien j ai vendu'+per()+btq();
@@ -8983,7 +8984,7 @@ function empComprendre(texte){
   }
   // Aide
   if(/^(aide|help|\?|que sais.?tu faire|tu sais faire quoi|que peux.?tu faire|qu est.?ce que tu (sais|peux) faire)/.test(t))
-    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>vendre</b> : « vends 2 câble type C et 1 pochette à Moussa en wave » (je remplis la caisse)<br>• <b>encaisser</b> : « Moussa a payé 5000 en wave », « solde la dette de Moussa », « avance 10000 de Moussa », « factures de Moussa », « nouvelle facture pour Moussa »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches », « qui relancer ? » (dettes à relancer sur WhatsApp)<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »<br>• <b>en wolof</b> 🇸🇳 : « Moussa fey na 2000 ci wave », « ñaata câble moo des ci Rayane », « ñaata laa jaay tey », « yokkal 10 câble ci Amana », « fattali ma ëllëg 10h woo fournisseur », « fey naa courant 15000 », « tëj kees bi »'};
+    return {rep:'Je peux :<br>• <b>faire</b> : « ajoute 10 câble type C à Al Amana », « transfère 5 écouteurs de Rahma à Rayane », « prix de câble type C 1500 », « crée le client Moussa 77 123 45 67 », « dépense 2000 transport », « clôture la caisse », « ouvre les créances »<br>• <b>vendre</b> : « vends 2 câble type C et 1 pochette à Moussa en wave » (je remplis la caisse)<br>• <b>encaisser</b> : « Moussa a payé 5000 en wave », « solde la dette de Moussa », « avance 10000 de Moussa », « factures de Moussa », « nouvelle facture pour Moussa »<br>• <b>rappeler</b> : « rappelle-moi demain à 10h de payer le fournisseur », « mes tâches », « qui relancer ? » (dettes à relancer sur WhatsApp), « résumé du jour » (envoyé aussi chaque soir à 19h30 à l\'administrateur)<br>• <b>former</b> : « comment faire une facture ? », « apprends-moi le transfert »<br>• <b>répondre</b> : « combien j\'ai vendu aujourd\'hui », « stock câble type C », « qui me doit »<br>• <b>en wolof</b> 🇸🇳 : « Moussa fey na 2000 ci wave », « ñaata câble moo des ci Rayane », « ñaata laa jaay tey », « yokkal 10 câble ci Amana », « fattali ma ëllëg 10h woo fournisseur », « fey naa courant 15000 », « tëj kees bi »'};
   // Formation
   if(/(comment|apprend|forme|formation|explique|montre.?moi|c est quoi|tuto|je veux savoir|aide.?moi a)/.test(t)){
     const g=Object.entries(EMP_GUIDES).map(([k,g])=>({k,g,s:g.mots.filter(m=>new RegExp('(^|\\s)'+_empNorm(m)+'(s|r|e)?(\\s|$)').test(t)).reduce((a,m)=>a+m.length,0)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s)[0];
@@ -9005,6 +9006,8 @@ function empComprendre(texte){
     return {action:{type:'rappel',titre,date:d.toISOString(),
       resume:'⏰ Rappel « '+escapeHtml(titre)+' » le <b>'+d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})+(heureDonnee?' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):' à 9h')+'</b>'}};
   }
+  if(/(resume|bilan|point|recap|recapitulatif|rapport) (du |de la |de )?(jour|journee|soir|aujourd hui)|^(resume|bilan|recap)$|comment s est passe(e)? (la journee|aujourd hui)/.test(t))
+    return {html:empResumeJour()};
   // Navigation
   const mOuv=t.match(/^(ouvre|ouvrir|va (a|aux|dans|sur)|aller (a|aux)|montre|affiche|emmene.?moi (a|aux))\s*(la|le|les|l)?\s*(.+)$/);
   if(mOuv&&!/comment/.test(t)){
@@ -9385,6 +9388,15 @@ function empSurveiller(){
     _empAjouter('bot','⏰ <b>'+escapeHtml(empNom())+' vous rappelle :</b> '+escapeHtml(t.titre)+' <button class="btn btn-ghost btn-xs" onclick="empTacheFaite(\''+t.id+'\',{checked:true});this.disabled=true">✅ Fait</button>');
   });
   if(nouveaux){save();_empBadge(nouveaux);}
+  // Résumé du soir pour l'administrateur (une fois par jour, à partir de 19h30)
+  try{
+    const h=new Date(),cle='emp_resume_'+today();
+    if(session.user.role==='admin'&&(h.getHours()>19||(h.getHours()===19&&h.getMinutes()>=30))&&h.getHours()<23&&!LS(cle)){
+      SS(cle,1);_empAjouter('bot',empResumeJour());_empBadge(1);
+      try{pt(660,.12,'sine',.3);}catch(e){}
+      try{const d=_empResumeDonnees();if('Notification' in window&&Notification.permission==='granted')new Notification('🌙 Résumé du jour — '+(DB.settings.appNom||'Mon Négoce'),{body:'Ventes '+_fmtBase(d.ca)+' F · Bénéfice net '+_fmtBase(d.ben-d.dep)+' F'});}catch(e){}
+    }
+  }catch(e){}
   // Rappel de clôture du soir (une fois par jour et par caisse)
   try{
     const h=new Date(),cid=session.caisse,cle='emp_cloture_'+today()+'_'+cid;
@@ -9393,6 +9405,50 @@ function empSurveiller(){
       _empAjouter('bot','🏁 Il est 19h15 : pensez à <b>clôturer la caisse</b> avant de fermer. <button class="btn btn-gold btn-xs" onclick="empEnvoyer(\'clôture la caisse\')">Clôturer</button>');_empBadge(1);
     }
   }catch(e){}
+}
+// ── Résumé du soir (administrateur seulement) ──
+function _empResumeDonnees(){
+  const debut=new Date();debut.setHours(0,0,0,0);const fin=new Date(debut.getTime()+86400000);
+  const dans=d=>{const x=new Date(d);return x>=debut&&x<fin;};
+  const btqs=BTQS().map(b=>_caBoutique(b,debut,fin));
+  const facts=(DB.factures||[]).filter(f=>f&&f.date&&dans(f.date));
+  const modes={};facts.forEach(f=>{modes[f.mode||'?']=(modes[f.mode||'?']||0)+(Number(f.total)||0);});
+  const credit=facts.filter(f=>f.mode==='credit').reduce((s,f)=>s+(Number(f.total)||0),0);
+  let regs=0,nbRegs=0;(DB.clients||[]).forEach(c=>(c&&c.reglements||[]).forEach(r=>{if(r&&r.date&&dans(r.date)){regs+=Number(r.montant)||0;nbRegs++;}}));
+  const dep=(DB.depenses||[]).filter(d=>d&&d.date&&dans(d.date)).reduce((s,d)=>s+(Number(d.montant)||0),0);
+  const q={};facts.forEach(f=>(f.items||[]).forEach(i=>{q[i.nom]=(q[i.nom]||0)+(Number(i.qty)||0);}));
+  const top=Object.entries(q).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const caisses=(DB.caisses||[]).filter(c=>c&&c.actif!==false).map(c=>({nom:c.nom,ok:(DB.clotures||[]).some(x=>x.caisse===c.id&&x.date===today())}));
+  const dettes=(DB.clients||[]).reduce((s,c)=>s+(Number(c&&c.credit)||0),0);
+  const ca=btqs.reduce((s,b)=>s+b.ca,0),ben=btqs.reduce((s,b)=>s+b.benef,0);
+  return {btqs,modes,credit,regs,nbRegs,dep,top,caisses,dettes,ca,ben,nb:facts.length};
+}
+function empResumeJour(){
+  if(session.user?.role!=='admin')return '🔒 Le résumé du jour est réservé à l\'administrateur.';
+  const d=_empResumeDonnees();const nomMode={especes:'Espèces',wave:'Wave',orange:'Orange',carte:'Carte',mobile:'Mobile',credit:'Crédit',acompte:'Acompte'};
+  const ouvertes=d.caisses.filter(c=>!c.ok);
+  return '🌙 <b>Résumé du '+new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})+'</b>'
+    +'<br>🛒 Ventes : <b>'+fmt(d.ca)+'</b> ('+d.nb+' vente'+(d.nb>1?'s':'')+')'
+    +d.btqs.map(b=>'<br>&nbsp;&nbsp;• '+escapeHtml(b.nom)+' : '+fmt(b.ca)+' ('+b.nb+')').join('')
+    +(Object.keys(d.modes).length?'<br>💳 '+Object.entries(d.modes).sort((a,b)=>b[1]-a[1]).map(([m,v])=>escapeHtml(nomMode[m]||m)+' '+fmt(v)).join(' · '):'')
+    +'<br>💰 Dettes encaissées : <b>'+fmt(d.regs)+'</b>'+(d.nbRegs?' ('+d.nbRegs+')':'')+(d.credit?' · nouveaux crédits : <span style="color:var(--red)">'+fmt(d.credit)+'</span>':'')
+    +'<br>💸 Dépenses : '+fmt(d.dep)
+    +'<br>📈 <b>Bénéfice : '+fmt(d.ben)+'</b> · net après dépenses : <b>'+fmt(d.ben-d.dep)+'</b>'
+    +(d.top.length?'<br>🏆 '+d.top.map(([n,q])=>escapeHtml(n)+' ×'+q).join(' · '):'')
+    +'<br>📒 Total des dettes clients : '+fmt(d.dettes)
+    +'<br>'+(ouvertes.length?'🏁 <span style="color:var(--gold)">Pas encore clôturée'+(ouvertes.length>1?'s':'')+' : '+ouvertes.map(c=>escapeHtml(c.nom)).join(', ')+'</span>':'🏁 Toutes les caisses sont clôturées ✅')
+    +'<div style="margin-top:6px"><button class="btn btn-green btn-xs" onclick="empResumeWhatsApp()">📤 M\'envoyer sur WhatsApp</button></div>';
+}
+function empResumeWhatsApp(){
+  if(session.user?.role!=='admin')return;
+  const d=_empResumeDonnees();
+  const txt='🌙 Résumé du '+new Date().toLocaleDateString('fr-FR')+'\n'
+    +'Ventes : '+_fmtBase(d.ca)+' F ('+d.nb+')\n'+d.btqs.map(b=>'• '+b.nom+' : '+_fmtBase(b.ca)+' F ('+b.nb+')').join('\n')+'\n'
+    +'Dettes encaissées : '+_fmtBase(d.regs)+' F · Nouveaux crédits : '+_fmtBase(d.credit)+' F\n'
+    +'Dépenses : '+_fmtBase(d.dep)+' F\nBénéfice : '+_fmtBase(d.ben)+' F · Net : '+_fmtBase(d.ben-d.dep)+' F\n'
+    +'Dettes clients au total : '+_fmtBase(d.dettes)+' F\n'
+    +(d.caisses.some(c=>!c.ok)?'Caisses non clôturées : '+d.caisses.filter(c=>!c.ok).map(c=>c.nom).join(', '):'Toutes les caisses sont clôturées ✅');
+  window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
 }
 // ── Reçus WhatsApp et annonces (paiement, acompte, facture) ──
 function _empWa(tel,msg){const n=String(tel||'').replace(/\D/g,'');if(!n){toast('Ce client n\'a pas de numéro','err');return;}window.open('https://wa.me/'+(n.length===9?'221'+n:n)+'?text='+encodeURIComponent(msg),'_blank');}
