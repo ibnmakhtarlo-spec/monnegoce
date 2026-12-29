@@ -691,6 +691,37 @@ canvas.chart-canvas{display:block;width:100%!important;}
 .heatmap-grid{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin:7px 0;}
 .heatmap-cell{height:28px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;cursor:pointer;transition:transform .15s;}
 .heatmap-cell:hover{transform:scale(1.3);z-index:10;}
+
+/* ── Lisibilité : texte plus grand (29/12/2026) — écran seulement, les impressions ne changent pas ── */
+@media screen{
+body{font-size:14px;}
+.ni{font-size:14px;padding:9px 13px;}
+.sbsec{font-size:11px;}
+.sbuser .uname{font-size:13.5px;}
+td{font-size:13.5px;}
+th{font-size:11px;letter-spacing:.6px;}
+label{font-size:11.5px;}
+.klabel{font-size:11px;letter-spacing:.5px;}
+.ksub{font-size:12px;}
+.kval{font-size:19px;}
+.card-hdr h3{font-size:14px;}
+.btn{font-size:13px;}
+.btn-sm{font-size:12.5px;}
+.btn-xs{font-size:11.5px;}
+small{font-size:12px;}
+input,select,textarea{font-size:14px;}
+.emp-msg{font-size:13.5px;}
+.pos-cl-fiche{font-size:12px;}
+.rap-ligne,.rap-st{font-size:13.5px;} .rap-evol{font-size:11.5px;} .rap-vide{font-size:12.5px;} .rap-al{font-size:13px;}
+[style*="font-size:8px"]{font-size:9.5px!important;}
+[style*="font-size:9px"]{font-size:10.5px!important;}
+[style*="font-size:9.5px"]{font-size:11px!important;}
+[style*="font-size:10px"]{font-size:11.5px!important;}
+[style*="font-size:10.5px"]{font-size:12px!important;}
+[style*="font-size:11px"]{font-size:12.5px!important;}
+[style*="font-size:11.5px"]{font-size:13px!important;}
+[style*="font-size:12px"]{font-size:13.5px!important;}
+}
 </style>
 </head>
 <body>
