@@ -804,6 +804,7 @@ input,select,textarea{font-size:14px;}
   <div class="ni admin-nav" onclick="nav('heures-fortes')"><span class="ic">🔥</span> Heures Fortes</div>
   <div class="ni admin-nav" onclick="nav('top-ventes')"><span class="ic">🏆</span> Meilleures Ventes</div>
   <div class="ni admin-nav" onclick="ouvrirAutreEspace()"><span class="ic" id="ni-espace-ic">🏬</span> <span id="ni-espace-txt">Ouvrir Tayba Telecom</span></div>
+  <div class="ni" id="ni-transfert" onclick="ouvrirTransfert()"><span class="ic">💸</span> Transfert &amp; Crédit</div>
   <div class="ni admin-nav" onclick="nav('primes')"><span class="ic">🏅</span> Primes Vendeurs</div>
   <div class="ni admin-nav" onclick="nav('produits-lents')"><span class="ic">🐢</span> Produits Lents</div>
   <div class="ni" onclick="nav('chat')"><span class="ic">💬</span> Chat Personnel</div>
@@ -8347,6 +8348,9 @@ function chercherImei(v){
   return res;
 }
 
+// Application séparée « Transfert & Crédit » (même compte, données negoce/transfert)
+function ouvrirTransfert(){window.open((ESPACE==='commerce'?'../':'./')+'transfert/','_blank');}
+document.addEventListener('DOMContentLoaded',()=>{try{if(ESPACE==='commerce'){const n=document.getElementById('ni-transfert');if(n)n.remove();}}catch(e){}});
 function _caBoutique(code,debut,fin){
   const dans=d=>{const x=new Date(d);return x>=debut&&x<fin;};
   const facts=(DB.factures||[]).filter(f=>f&&f.date&&f.boutique===code&&dans(f.date));
@@ -9370,6 +9374,7 @@ function empComprendre(texte){
   if(/(faire|commencer|lancer|ouvrir) (l |un )?inventaire|comptage (du )?stock|compter (le )?stock/.test(t))
     return {nav:'inventaire-compte'};
   {const mi=t.match(/\b(imei|garantie)\b\D*(\d{4,17})/);if(mi){setTimeout(()=>chercherImei(mi[2]),50);return {rep:'🔎 Je cherche l\'IMEI '+escapeHtml(mi[2])+'…'};}}
+  if(/(application|appli|ouvre|ouvrir)?.*(transfert d.argent|transferts? et credit|depot.*retrait|puces?\b)/.test(t)&&!/\d/.test(t)&&!/transferts? (conseill|a faire)/.test(t)){ouvrirTransfert();return {rep:'💸 J\'ouvre l\'application Transfert & Crédit.'};}
   // Navigation
   const mOuv=t.match(/^(ouvre|ouvrir|va (a|aux|dans|sur)|aller (a|aux)|montre|affiche|emmene.?moi (a|aux))\s*(la|le|les|l)?\s*(.+)$/);
   if(mOuv&&!/comment/.test(t)){

@@ -1,0 +1,16 @@
+{
+  "name": "Transfert & Crédit — Groupe Rahma",
+  "short_name": "Transfert",
+  "description": "Dépôts, retraits, crédit et soldes des puces — lié à Mon Négoce",
+  "id": "/monnegoce/transfert/",
+  "start_url": "/monnegoce/transfert/",
+  "scope": "/monnegoce/transfert/",
+  "display": "standalone",
+  "background_color": "#070b12",
+  "theme_color": "#0a7c55",
+  "orientation": "portrait",
+  "icons": [
+    {"src": "icon-transfert-192.png","sizes": "192x192","type": "image/png","purpose": "any maskable"},
+    {"src": "icon-transfert-512.png","sizes": "512x512","type": "image/png","purpose": "any maskable"}
+  ]
+}

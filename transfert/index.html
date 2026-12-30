@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Transfert & Crédit</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a7c55">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-transfert-192.png">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<style>
+:root{--bg:#070b12;--s1:#0f1622;--s2:#151e2d;--s3:#1c2739;--b1:#243149;--t1:#eef2f8;--t2:#a3afc4;--t3:#6b7891;--acc:#10b981;--gold:#f0b429;--red:#ef5350;--blue:#4f8ff7;--orange:#ff8a3d;
+  --font:-apple-system,system-ui,'Segoe UI',Roboto,'Inter',sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--t1);font-family:var(--font);font-size:15px;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:16px;background:var(--s2);border:1px solid var(--b1);color:var(--t1);border-radius:9px;padding:10px 11px;width:100%;outline:none}
+input:focus,select:focus{border-color:var(--acc)}
+label{display:block;font-size:12.5px;color:var(--t2);font-weight:700;margin:10px 0 4px}
+.bar{height:3px;background:linear-gradient(90deg,var(--acc),var(--gold))}
+header{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--s1);border-bottom:1px solid var(--b1);position:sticky;top:0;z-index:20}
+header .t{font-weight:900;font-size:16px;line-height:1.1;min-width:0}
+header .t small{display:block;font-weight:600;font-size:12px;color:var(--t2)}
+header select{width:auto;max-width:42vw;padding:7px 9px;font-size:14px;font-weight:700;margin-left:auto}
+.net{font-size:11px;padding:3px 7px;border-radius:20px;font-weight:700}
+.net.on{background:rgba(16,185,129,.15);color:var(--acc)}.net.off{background:rgba(239,83,80,.15);color:var(--red)}
+main{padding:14px;max-width:880px;margin:0 auto;padding-bottom:90px}
+.card{background:var(--s1);border:1px solid var(--b1);border-radius:13px;padding:13px;margin-bottom:12px}
+.h{font-weight:800;font-size:15px;margin-bottom:9px;display:flex;align-items:center;gap:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.puce{border-radius:12px;padding:12px;background:var(--s2);border:1px solid var(--b1);position:relative;overflow:hidden}
+.puce:before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--acc))}
+.puce .n{font-weight:700;font-size:13.5px;color:var(--t2)}
+.puce .v{font-weight:900;font-size:20px;margin-top:3px;font-variant-numeric:tabular-nums}
+.puce .a{font-size:12px;color:var(--red);font-weight:700;margin-top:3px}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.act{border:none;border-radius:12px;padding:14px 6px;font-weight:800;font-size:14px;color:#fff;display:flex;flex-direction:column;align-items:center;gap:4px}
+.act span{font-size:22px}
+.btn{border:1px solid var(--b1);background:var(--s2);color:var(--t1);border-radius:9px;padding:9px 13px;font-weight:700;font-size:14px}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#04130d}
+.btn.r{color:var(--red)}
+.btn.sm{padding:6px 9px;font-size:12.5px}
+.row{display:flex;gap:8px;align-items:center}
+.op{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--b1)}
+.op .i{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.op .m{font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.op.annule{opacity:.45;text-decoration:line-through}
+.muted{color:var(--t2);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}
+.kpi{background:var(--s2);border-radius:11px;padding:10px}.kpi b{display:block;font-size:18px;margin-top:2px;font-variant-numeric:tabular-nums}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--s1);border-top:1px solid var(--b1);z-index:30;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;background:none;border:none;color:var(--t2);padding:9px 2px 8px;font-size:11.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button span{font-size:20px}
+nav.tabs button.on{color:var(--acc)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.ov.on{display:flex}
+.md{background:var(--s1);border:1px solid var(--b1);border-radius:16px 16px 0 0;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.ov{align-items:center}.md{border-radius:16px}}
+.md h3{font-size:17px;margin-bottom:4px;display:flex;justify-content:space-between}
+.types{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.types button{background:var(--s2);border:1px solid var(--b1);color:var(--t1);border-radius:9px;padding:9px 4px;font-weight:700;font-size:13px}
+.types button.on{border-color:var(--acc);background:rgba(16,185,129,.14)}
+.big{font-size:26px!important;font-weight:900;text-align:center;letter-spacing:.5px}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--s3);border:1px solid var(--b1);padding:10px 16px;border-radius:11px;font-weight:700;z-index:99;display:none;max-width:92vw}
+.login{max-width:380px;margin:9vh auto;padding:20px}
+.logo{width:74px;height:74px;border-radius:20px;margin:0 auto 12px;display:block}
+.c{text-align:center}
+table{width:100%;border-collapse:collapse}td,th{padding:7px 6px;border-bottom:1px solid var(--b1);text-align:left;font-size:13.5px}th{color:var(--t2);font-size:12px}
+.r{text-align:right}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="bar"></div>
+
+<!-- CONNEXION -->
+<div id="ecran-login" class="login">
+  <img class="logo" src="icon-transfert-192.png" alt="">
+  <h2 class="c">Transfert & Crédit</h2>
+  <p class="c muted" style="margin-bottom:16px">Groupe Rahma — même identifiant et même code que Mon Négoce</p>
+  <label>Identifiant</label><input id="l-id" autocapitalize="characters" placeholder="ex : VEN01">
+  <label>Code</label><input id="l-code" type="password" inputmode="numeric" placeholder="••••••" onkeydown="if(event.key==='Enter')connexion()">
+  <button class="btn p" style="width:100%;margin-top:16px;padding:13px" onclick="connexion()" id="l-btn">Se connecter</button>
+  <p id="l-msg" class="c" style="margin-top:12px;color:var(--red);font-weight:700"></p>
+</div>
+
+<!-- APPLICATION -->
+<div id="ecran-app" class="hide">
+  <header>
+    <img src="icon-transfert-192.png" style="width:34px;height:34px;border-radius:9px" alt="">
+    <div class="t">Transfert & Crédit<small id="h-user"></small></div>
+    <span class="net" id="h-net"></span>
+    <select id="h-btq" onchange="choisirBoutique(this.value)"></select>
+  </header>
+  <main id="contenu"></main>
+  <nav class="tabs">
+    <button data-v="accueil" onclick="vue('accueil')" class="on"><span>🏠</span>Accueil</button>
+    <button data-v="historique" onclick="vue('historique')"><span>🧾</span>Opérations</button>
+    <button data-v="cloture" onclick="vue('cloture')"><span>🏁</span>Clôture</button>
+    <button data-v="rapport" onclick="vue('rapport')"><span>📊</span>Rapport</button>
+    <button data-v="reglages" onclick="vue('reglages')"><span>⚙️</span>Plus</button>
+  </nav>
+</div>
+
+<div class="ov" id="ov" onclick="if(event.target===this)fermer()"><div class="md" id="md"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+// ════════════════════════════════════════════════════════════
+// Transfert & Crédit — application séparée, liée à Mon Négoce
+// Mêmes comptes sécurisés (Firebase Authentication) ; données dans negoce/transfert/
+// ════════════════════════════════════════════════════════════
+const FIREBASE_CONFIG={apiKey:"AIzaSyBJjyIhqZ5pc7qw4ep3RyoCnM0GzRBK7To",authDomain:"monnegoce-84a54.firebaseapp.com",databaseURL:"https://monnegoce-84a54-default-rtdb.firebaseio.com",projectId:"monnegoce-84a54",storageBucket:"monnegoce-84a54.firebasestorage.app",messagingSenderId:"926691564469",appId:"1:926691564469:web:6a52bbce94c84ed50a57fc"};
+const DOMAINE='comptes.monnegoce.app',BASE='negoce/transfert',PFX='tr1_';
+const LS=k=>{try{return JSON.parse(localStorage.getItem(PFX+k)||'null');}catch(e){return null;}};
+const SS=(k,v)=>{try{localStorage.setItem(PFX+k,JSON.stringify(v));}catch(e){}};
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const F=n=>Math.round(Number(n)||0).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g,' ')+' F';
+const auj=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+const jourDe=iso=>{const d=new Date(iso);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+const nid=p=>p+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
+function toast(t,err){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';e.style.borderColor=err?'var(--red)':'var(--acc)';clearTimeout(toast._t);toast._t=setTimeout(()=>e.style.display='none',2600);}
+
+const OPERATEURS={wave:{n:'Wave',c:'#1dc4ff'},orange:{n:'Orange Money',c:'#ff7900'},free:{n:'Free Money',c:'#e2001a'},wizall:{n:'Wizall',c:'#7b3fe4'},emoney:{n:'E-Money',c:'#00a86b'},
+  credit_orange:{n:'Crédit Orange (Seddo)',c:'#ff9f40'},credit_free:{n:'Crédit Free (Izi)',c:'#ff4d6a'},credit_expresso:{n:'Crédit Expresso',c:'#2fb36d'},autre:{n:'Autre',c:'#8a94a6'}};
+const TYPES={
+  depot:{n:'Dépôt',ic:'⬇️',c:'#10b981',puce:-1,cash:1,aide:'Le client donne du liquide, vous lui envoyez sur son compte.'},
+  retrait:{n:'Retrait',ic:'⬆️',c:'#4f8ff7',puce:1,cash:-1,aide:'Le client vous envoie, vous lui donnez du liquide.'},
+  credit:{n:'Vente crédit',ic:'📱',c:'#f0b429',puce:-1,cash:1,aide:'Crédit ou forfait vendu : le client paie en liquide.'},
+  appro:{n:'Approvisionner',ic:'🔄',c:'#a78bfa',puce:1,cash:-1,aide:'Vous rechargez la puce en payant du liquide (grossiste, banque).'},
+  commission:{n:'Commission reçue',ic:'💰',c:'#34d399',puce:1,cash:0,aide:'L\'opérateur a versé votre commission sur la puce.'},
+  liquide_plus:{n:'Apport de liquide',ic:'💵',c:'#22c55e',puce:0,cash:1,aide:'Vous ajoutez du liquide dans la caisse transfert.'},
+  liquide_moins:{n:'Sortie de liquide',ic:'📤',c:'#ef5350',puce:0,cash:-1,aide:'Liquide retiré de la caisse (versement, dépense).'},
+  ajust_puce:{n:'Correction puce',ic:'✏️',c:'#8a94a6',puce:1,cash:0,signe:true},
+  ajust_liquide:{n:'Correction liquide',ic:'✏️',c:'#8a94a6',puce:0,cash:1,signe:true},
+};
+const OPS_RAPIDES=['depot','retrait','credit','appro','liquide_plus','liquide_moins'];
+
+let fb=null,db=null,user=null,prof=LS('profil'),btq=LS('btq')||'B1',ecran='accueil';
+let D={bases:LS('bases')||{},puces:LS('puces')||{},ops:LS('ops')||{},clotures:LS('clotures')||{},noms:LS('noms')||{B1:'Rahma Telecom',B2:'Rayane Telecom',B3:'Al Amana Telecom'}};
+let attente=LS('attente')||{};   // opérations pas encore envoyées (hors ligne)
+const chef=()=>prof&&(prof.role==='admin'||prof.role==='superviseur');
+const admin=()=>prof&&prof.role==='admin';
+function mesBoutiques(){const toutes=Object.keys(D.noms).sort();if(chef()||!prof?.boutique||prof.boutique==='all')return toutes;return [prof.boutique];}
+
+// ── Firebase ──
+function fbInit(){if(fb)return true;if(typeof firebase==='undefined')return false;fb=firebase.apps.length?firebase.app():firebase.initializeApp(FIREBASE_CONFIG);db=firebase.database();return true;}
+const delai=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('délai')),ms))]);
+function emailCompte(id,v){id=String(id||'').toLowerCase().replace(/[^a-z0-9_-]/g,'');return id+((Number(v)||1)>1?'.v'+Number(v):'')+'@'+DOMAINE;}
+async function connexion(){
+  const id=document.getElementById('l-id').value.trim().toUpperCase(),code=document.getElementById('l-code').value.trim();
+  const msg=document.getElementById('l-msg'),bt=document.getElementById('l-btn');msg.textContent='';
+  if(!id||!code){msg.textContent='Tapez votre identifiant et votre code.';return;}
+  if(!navigator.onLine){msg.textContent='La première connexion demande internet.';return;}
+  if(!fbInit()){msg.textContent='Chargement impossible, vérifiez internet.';return;}
+  bt.disabled=true;bt.textContent='Connexion…';
+  try{
+    let v=1;try{v=Number((await delai(db.ref('public/versions/'+id).once('value'),8000)).val())||1;}catch(e){}
+    const cred=await delai(firebase.auth().signInWithEmailAndPassword(emailCompte(id,v),code),15000);
+    const p=(await delai(db.ref('negoce_comptes/'+cred.user.uid).once('value'),10000)).val();
+    if(!p||p.id!==id){await firebase.auth().signOut();throw {code:'profil'};}
+    if(p.actif===false){await firebase.auth().signOut();throw {code:'desactive'};}
+    if(p.espaces&&p.espaces.negoce===false){await firebase.auth().signOut();throw {code:'espace'};}
+    prof=p;SS('profil',p);if(p.boutique&&p.boutique!=='all')btq=p.boutique;SS('btq',btq);
+    demarrer();
+  }catch(e){
+    const c=String(e&&e.code||e&&e.message||'');
+    msg.textContent=/network|délai|unavailable/i.test(c)?'Pas de connexion internet.':/too-many/.test(c)?'Trop d\'essais, réessayez dans quelques minutes.':c==='desactive'?'Ce compte est désactivé.':c==='espace'?'Ce compte n\'a pas accès à Mon Négoce.':'Identifiant ou code incorrect.';
+  }finally{bt.disabled=false;bt.textContent='Se connecter';}
+}
+async function deconnexion(){if(!confirm('Se déconnecter ?'))return;try{await firebase.auth().signOut();}catch(e){}prof=null;localStorage.removeItem(PFX+'profil');location.reload();}
+
+let _ecoute=false;
+function ecouter(){
+  if(_ecoute||!db)return;_ecoute=true;
+  db.ref('.info/connected').on('value',s=>{majNet(!!s.val());if(s.val())envoyerAttente();});
+  db.ref(BASE+'/puces').on('value',s=>{D.puces=s.val()||{};SS('puces',D.puces);rendre();},e=>console.warn(e));
+  // Soldes = « base » (photo des soldes à une date) + opérations depuis cette date.
+  // Ainsi on ne télécharge jamais tout l'historique, même après des années.
+  db.ref(BASE+'/bases').once('value').then(s=>{D.bases=s.val()||{};SS('bases',D.bases);
+    const dates=Object.keys(D.noms).map(b=>(D.bases[b]&&D.bases[b].date)||'');const depuis=dates.length&&dates.every(Boolean)?dates.sort()[0]:'';
+    let q=db.ref(BASE+'/ops').orderByChild('date');if(depuis)q=q.startAt(depuis);
+    q.on('value',s=>{const v=s.val()||{};Object.assign(v,attente);D.ops=v;SS('ops',D.ops);rendre();avancerBases();},e=>console.warn(e));
+  }).catch(e=>console.warn(e));
+  const d62=new Date();d62.setDate(d62.getDate()-62);
+  db.ref(BASE+'/clotures').orderByChild('date').startAt(d62.toISOString()).on('value',s=>{D.clotures=s.val()||{};SS('clotures',D.clotures);if(ecran==='cloture')rendre();});
+  db.ref('negoce/shared/data/settings').once('value').then(s=>{const st=s.val()||{};const n={};['B1','B2','B3'].forEach(b=>{if(st[b]&&st[b].nom)n[b]=st[b].nom;});if(Object.keys(n).length){D.noms=n;SS('noms',n);remplirBoutiques();rendre();}}).catch(()=>{});
+}
+function majNet(on){const e=document.getElementById('h-net');if(!e)return;const n=Object.keys(attente).length;e.className='net '+(on?'on':'off');e.textContent=on?(n?'⏳ '+n:'● En ligne'):'● Hors ligne'+(n?' ('+n+')':'');}
+function ecrire(chemin,val){
+  // Garde une copie locale tant que ce n'est pas confirmé par le serveur
+  return db?db.ref(chemin).set(val):Promise.reject(new Error('hors ligne'));
+}
+function enregistrerOp(op){
+  attente[op.id]=op;SS('attente',attente);D.ops[op.id]=op;SS('ops',D.ops);majNet(navigator.onLine);rendre();
+  envoyerAttente();
+}
+function envoyerAttente(){
+  if(!db)return;Object.values(attente).forEach(op=>{ecrire(BASE+'/ops/'+op.id,op).then(()=>{delete attente[op.id];SS('attente',attente);majNet(true);}).catch(e=>console.warn('envoi',e));});
+}
+
+// ── Calculs ──
+function opsBoutique(b){return Object.values(D.ops).filter(o=>o&&o.boutique===b);}
+function soldes(b,avant){
+  const base=D.bases[b]||{date:'',cash:0,puces:{}};
+  const s={cash:Number(base.cash)||0,puces:{}};Object.values(D.puces).forEach(p=>{if(p.boutique===b)s.puces[p.id]=0;});
+  Object.entries(base.puces||{}).forEach(([k,v])=>{s.puces[k]=(s.puces[k]||0)+(Number(v)||0);});
+  opsBoutique(b).filter(o=>(!base.date||o.date>=base.date)&&(!avant||o.date<avant)).forEach(o=>{if(o.annule)return;const T=TYPES[o.type];if(!T)return;const m=Number(o.montant)||0;
+    if(T.puce&&o.puce!=null)s.puces[o.puce]=(s.puces[o.puce]||0)+T.puce*m;if(T.cash)s.cash+=T.cash*m;});
+  return s;
+}
+// L'administrateur avance la « base » une fois par mois (opérations de plus de 31 jours)
+let _basesFaites=false;
+function avancerBases(){
+  if(_basesFaites||!admin()||!navigator.onLine||!db||Object.keys(attente).length)return;_basesFaites=true;
+  const lim=new Date();lim.setDate(lim.getDate()-31);const cut=lim.toISOString();
+  Object.keys(D.noms).forEach(b=>{const base=D.bases[b];
+    if(base&&base.date&&(Date.now()-new Date(base.date).getTime())<60*86400000)return;
+    if(!opsBoutique(b).some(o=>o.date<cut&&(!base||!base.date||o.date>=base.date)))return;
+    const s=soldes(b,cut);const nb={date:cut,cash:s.cash,puces:s.puces,maj:new Date().toISOString(),par:prof.id};
+    ecrire(BASE+'/bases/'+b,nb).then(()=>{D.bases[b]=nb;SS('bases',D.bases);}).catch(e=>console.warn('base',e));});
+}
+function stats(b,filtre){
+  const r={nb:0,depot:0,retrait:0,credit:0,comm:0,commRecue:0};
+  opsBoutique(b).filter(o=>!o.annule&&filtre(o)).forEach(o=>{const m=Number(o.montant)||0;if(['depot','retrait','credit'].includes(o.type)){r.nb++;r[o.type]+=m;r.comm+=Number(o.commission)||0;}if(o.type==='commission')r.commRecue+=m;});
+  return r;
+}
+
+// ── Écrans ──
+function remplirBoutiques(){
+  const sel=document.getElementById('h-btq');const bs=mesBoutiques();
+  sel.innerHTML=bs.map(b=>'<option value="'+b+'">'+esc(D.noms[b]||b)+'</option>').join('');
+  if(!bs.includes(btq))btq=bs[0];sel.value=btq;sel.style.display=bs.length>1?'':'none';
+}
+function choisirBoutique(b){btq=b;SS('btq',b);rendre();}
+function vue(v){ecran=v;document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));rendre();window.scrollTo(0,0);}
+function rendre(){
+  if(!prof)return;const c=document.getElementById('contenu');if(!c)return;
+  ({accueil:vAccueil,historique:vHistorique,cloture:vCloture,rapport:vRapport,reglages:vReglages}[ecran]||vAccueil)(c);
+}
+function pucesDe(b){return Object.values(D.puces).filter(p=>p&&p.boutique===b&&p.actif!==false).sort((a,c)=>String(a.nom).localeCompare(String(c.nom),'fr'));}
+function vAccueil(c){
+  const s=soldes(btq),ps=pucesDe(btq),st=stats(btq,o=>jourDe(o.date)===auj());
+  c.innerHTML='<div class="card"><div class="h">💼 Soldes — '+esc(D.noms[btq]||btq)+'</div><div class="grid">'
+    +'<div class="puce" style="--c:var(--gold)"><div class="n">💵 Liquide en caisse</div><div class="v" style="color:'+(s.cash<0?'var(--red)':'var(--t1)')+'">'+F(s.cash)+'</div></div>'
+    +ps.map(p=>{const v=s.puces[p.id]||0,o=OPERATEURS[p.op]||OPERATEURS.autre;return '<div class="puce" style="--c:'+o.c+'"><div class="n">'+esc(p.nom)+'</div><div class="v">'+F(v)+'</div>'+(p.seuil&&v<p.seuil?'<div class="a">⚠️ Solde bas — à recharger</div>':'')+'</div>';}).join('')
+    +'</div>'+(!ps.length?'<p class="muted" style="margin-top:10px">Aucune puce pour cette boutique. '+(admin()?'Ajoutez-en dans <b>⚙️ Plus</b>.':'Demandez à l\'administrateur de les ajouter.')+'</p>':'')+'</div>'
+    +'<div class="card"><div class="h">➕ Nouvelle opération</div><div class="actions">'+OPS_RAPIDES.map(t=>'<button class="act" style="background:'+TYPES[t].c+'" onclick="ouvrirOp(\''+t+'\')"><span>'+TYPES[t].ic+'</span>'+TYPES[t].n+'</button>').join('')+'</div></div>'
+    +'<div class="card"><div class="h">📅 Aujourd\'hui</div><div class="kpis">'
+    +'<div class="kpi">Opérations<b>'+st.nb+'</b></div><div class="kpi">Dépôts<b>'+F(st.depot)+'</b></div><div class="kpi">Retraits<b>'+F(st.retrait)+'</b></div><div class="kpi">Crédit vendu<b>'+F(st.credit)+'</b></div><div class="kpi">Commissions estimées<b style="color:var(--acc)">'+F(st.comm)+'</b></div></div>'
+    +'<div style="margin-top:10px">'+listeOps(opsBoutique(btq).filter(o=>jourDe(o.date)===auj()).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8))+'</div></div>';
+}
+function listeOps(ops){
+  if(!ops.length)return '<p class="muted">Aucune opération.</p>';
+  return ops.map(o=>{const T=TYPES[o.type]||{n:o.type,ic:'•',c:'#888'};const p=D.puces[o.puce];const sg=T.cash>0||(!T.cash&&T.puce>0)?'+':T.cash<0?'−':'';
+    return '<div class="op'+(o.annule?' annule':'')+'"><div class="i" style="background:'+T.c+'22;color:'+T.c+'">'+T.ic+'</div><div style="flex:1;min-width:0"><div style="font-weight:700">'+T.n+(p?' · '+esc(p.nom):'')+'</div><div class="muted">'
+      +new Date(o.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(jourDe(o.date)!==auj()?' '+new Date(o.date).toLocaleDateString('fr-FR'):'')+' · '+esc(o.par||'')+(o.tel?' · '+esc(o.tel):'')+(o.note?' · '+esc(o.note):'')+(attente[o.id]?' · ⏳':'')+(o.annule?' · annulée':'')+'</div></div>'
+      +'<div style="text-align:right"><div class="m">'+F(o.montant)+'</div>'+(Number(o.commission)?'<div class="muted" style="color:var(--acc)">+'+F(o.commission)+'</div>':'')
+      +(!o.annule&&peutAnnuler(o)?'<button class="btn sm r" style="margin-top:3px" onclick="annuler(\''+o.id+'\')">Annuler</button>':'')+'</div></div>';}).join('');
+}
+function peutAnnuler(o){const base=D.bases[o.boutique];if(base&&base.date&&o.date<base.date)return false;return chef()||(o.parId===prof.id&&jourDe(o.date)===auj());}
+function annuler(id){
+  const o=D.ops[id];if(!o||!confirm('Annuler cette opération ('+(TYPES[o.type]?.n||o.type)+' '+F(o.montant)+') ?'))return;
+  const n=Object.assign({},o,{annule:true,annulePar:prof.nom||prof.id,annuleLe:new Date().toISOString()});enregistrerOp(n);toast('Opération annulée');
+}
+
+// ── Formulaire d'opération ──
+let _op=null;
+function ouvrirOp(type){
+  _op={type};const ps=pucesDe(btq);const T=TYPES[type];
+  if(T.puce&&!ps.length){toast('Ajoutez d\'abord une puce (⚙️ Plus)',true);return;}
+  const md=document.getElementById('md');
+  md.innerHTML='<h3><span>'+T.ic+' '+T.n+'</span><span onclick="fermer()" style="cursor:pointer">✕</span></h3><p class="muted">'+esc(T.aide||'')+'</p>'
+    +(T.puce?'<label>Puce</label><select id="o-puce" onchange="majComm()">'+ps.map(p=>'<option value="'+p.id+'">'+esc(p.nom)+' — '+F(soldes(btq).puces[p.id]||0)+'</option>').join('')+'</select>':'')
+    +'<label>Montant (F)</label><input id="o-mt" class="big" inputmode="numeric" placeholder="0" oninput="this.value=this.value.replace(/[^\\d-]/g,\'\');majComm()">'
+    +(['depot','retrait','credit'].includes(type)?'<label>Téléphone du client (facultatif)</label><input id="o-tel" inputmode="tel" placeholder="77 000 00 00"><label>Commission (estimée)</label><input id="o-com" inputmode="numeric" placeholder="0" oninput="this.dataset.touche=1">':'')
+    +'<label>Note (facultatif)</label><input id="o-note" placeholder="'+(type==='appro'?'ex : grossiste, n° transaction':'')+'">'
+    +'<div id="o-alerte" style="margin-top:8px;font-weight:700;color:var(--orange)"></div>'
+    +'<button class="btn p" style="width:100%;margin-top:14px;padding:14px;font-size:16px" onclick="validerOp()">✅ Enregistrer</button>';
+  ouvrir();setTimeout(()=>document.getElementById('o-mt')?.focus(),200);
+}
+function majComm(){
+  const t=_op&&_op.type;const m=Number(document.getElementById('o-mt')?.value)||0;const pid=document.getElementById('o-puce')?.value;const p=D.puces[pid];
+  const com=document.getElementById('o-com');if(com&&p&&!com.dataset.touche){const taux=Number(p['taux_'+t]??p.taux)||0;com.value=taux?Math.round(m*taux/100):'';}
+  const al=document.getElementById('o-alerte');if(!al)return;const s=soldes(btq);const T=TYPES[t];let a='';
+  if(T.puce<0&&p&&m>(s.puces[pid]||0))a='⚠️ La puce n\'a que '+F(s.puces[pid]||0)+' : rechargez-la d\'abord.';
+  if(T.cash<0&&m>s.cash)a='⚠️ Il n\'y a que '+F(s.cash)+' de liquide en caisse.';
+  al.textContent=a;
+}
+function validerOp(){
+  const t=_op.type,T=TYPES[t];let m=Number(document.getElementById('o-mt').value)||0;
+  if(!T.signe&&m<=0){toast('Tapez le montant',true);return;}
+  if(m===0){toast('Tapez le montant',true);return;}
+  if(Math.abs(m)>50000000){toast('Montant trop grand',true);return;}
+  const al=document.getElementById('o-alerte').textContent;if(al&&!confirm(al+'\n\nEnregistrer quand même ?'))return;
+  const op={id:nid('OP'),date:new Date().toISOString(),boutique:btq,type:t,montant:m,par:prof.nom||prof.id,parId:prof.id};
+  const pid=document.getElementById('o-puce')?.value;if(T.puce)op.puce=pid;
+  const tel=document.getElementById('o-tel')?.value.trim();if(tel)op.tel=tel.slice(0,20);
+  const com=Number(document.getElementById('o-com')?.value)||0;if(com)op.commission=com;
+  const note=document.getElementById('o-note')?.value.trim();if(note)op.note=note.slice(0,120);
+  enregistrerOp(op);fermer();toast('✅ '+T.n+' de '+F(m)+' enregistré');
+  if(op.tel&&['depot','retrait'].includes(t)&&confirm('Envoyer un reçu WhatsApp au client ?'))recuWa(op);
+}
+function recuWa(op){
+  let n=String(op.tel).replace(/\D/g,'');if(n.length===9)n='221'+n;
+  const p=D.puces[op.puce];const txt=(TYPES[op.type].n)+' de '+F(op.montant)+(p?' ('+p.nom+')':'')+'\nLe '+new Date(op.date).toLocaleString('fr-FR')+'\n'+(D.noms[op.boutique]||'')+' — merci de votre confiance 🙏';
+  window.open('https://wa.me/'+n+'?text='+encodeURIComponent(txt),'_blank');
+}
+function ouvrir(){document.getElementById('ov').classList.add('on');}
+function fermer(){document.getElementById('ov').classList.remove('on');_op=null;}
+
+function vHistorique(c){
+  const j=vHistorique.j||auj();
+  const ops=opsBoutique(btq).filter(o=>jourDe(o.date)===j).sort((a,b)=>b.date.localeCompare(a.date));
+  c.innerHTML='<div class="card"><div class="row"><div class="h" style="margin:0;flex:1">🧾 Opérations</div><input type="date" value="'+j+'" style="width:auto" onchange="vHistorique.j=this.value;rendre()"></div>'
+    +'<div style="margin-top:8px">'+listeOps(ops)+'</div></div>';
+}
+function vCloture(c){
+  const s=soldes(btq),ps=pucesDe(btq);
+  const dern=Object.values(D.clotures).filter(x=>x.boutique===btq).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,7);
+  c.innerHTML='<div class="card"><div class="h">🏁 Clôture du jour — '+esc(D.noms[btq]||btq)+'</div><p class="muted">Regardez le vrai solde de chaque puce sur le téléphone et comptez le liquide. Le logiciel montre les écarts.</p>'
+    +'<table style="margin-top:8px"><tr><th>Compte</th><th class="r">Logiciel</th><th class="r">Réel</th><th class="r">Écart</th></tr>'
+    +'<tr><td>💵 Liquide</td><td class="r">'+F(s.cash)+'</td><td class="r"><input id="cl-cash" inputmode="numeric" style="width:110px;text-align:right;padding:7px" oninput="majEcarts()"></td><td class="r" id="ec-cash"></td></tr>'
+    +ps.map(p=>'<tr><td>'+esc(p.nom)+'</td><td class="r">'+F(s.puces[p.id]||0)+'</td><td class="r"><input class="cl-p" data-id="'+p.id+'" inputmode="numeric" style="width:110px;text-align:right;padding:7px" oninput="majEcarts()"></td><td class="r" id="ec-'+p.id+'"></td></tr>').join('')
+    +'</table><button class="btn p" style="width:100%;margin-top:12px;padding:13px" onclick="validerCloture()">✅ Enregistrer la clôture</button></div>'
+    +'<div class="card"><div class="h">📚 Dernières clôtures</div>'+(dern.length?dern.map(x=>{const e=x.ecarts||{};const tot=Object.values(e).reduce((a,v)=>a+v,0);return '<div class="op"><div style="flex:1"><b>'+new Date(x.date).toLocaleDateString('fr-FR')+'</b> · '+esc(x.par)+'</div><div class="m" style="color:'+(tot<0?'var(--red)':tot>0?'var(--acc)':'var(--t2)')+'">'+(tot>0?'+':'')+F(tot)+'</div></div>';}).join(''):'<p class="muted">Aucune.</p>')+'</div>';
+}
+function majEcarts(){
+  const s=soldes(btq);const ec=(id,theo,v)=>{const el=document.getElementById(id);if(!el)return;if(v===''){el.textContent='';return;}const d=(Number(v)||0)-theo;el.innerHTML='<b style="color:'+(d<0?'var(--red)':d>0?'var(--acc)':'var(--t2)')+'">'+(d>0?'+':'')+F(d)+'</b>';};
+  ec('ec-cash',s.cash,document.getElementById('cl-cash').value);
+  document.querySelectorAll('.cl-p').forEach(i=>ec('ec-'+i.dataset.id,s.puces[i.dataset.id]||0,i.value));
+}
+function validerCloture(){
+  const s=soldes(btq);const cv=document.getElementById('cl-cash').value;if(cv===''){toast('Tapez le liquide compté',true);return;}
+  const reel={cash:Number(cv)||0},theo={cash:s.cash},ecarts={cash:(Number(cv)||0)-s.cash};let manque=false;
+  document.querySelectorAll('.cl-p').forEach(i=>{if(i.value===''){manque=true;return;}const id=i.dataset.id;reel[id]=Number(i.value)||0;theo[id]=s.puces[id]||0;ecarts[id]=reel[id]-theo[id];});
+  if(manque&&!confirm('Certaines puces n\'ont pas de solde réel. Continuer ?'))return;
+  const cl={id:nid('CL'),date:new Date().toISOString(),boutique:btq,par:prof.nom||prof.id,parId:prof.id,reel,theo,ecarts};
+  const fini=()=>{toast('✅ Clôture enregistrée');rendre();
+    if(confirm('Envoyer le résumé sur WhatsApp ?')){const st=stats(btq,o=>jourDe(o.date)===auj());
+      const txt='🏁 Clôture Transfert — '+(D.noms[btq]||btq)+' — '+new Date().toLocaleDateString('fr-FR')+'\n'+st.nb+' opérations · Dépôts '+F(st.depot)+' · Retraits '+F(st.retrait)+' · Crédit '+F(st.credit)+'\nCommissions estimées : '+F(st.comm)+'\n'
+        +'Liquide : '+F(reel.cash)+' (écart '+F(ecarts.cash)+')\n'+pucesDe(btq).filter(p=>reel[p.id]!=null).map(p=>p.nom+' : '+F(reel[p.id])+' (écart '+F(ecarts[p.id])+')').join('\n')+'\nPar '+cl.par;
+      window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');}};
+  D.clotures[cl.id]=cl;SS('clotures',D.clotures);
+  if(db)ecrire(BASE+'/clotures/'+cl.id,cl).then(fini).catch(e=>{toast('Pas de connexion : réessayez',true);});else toast('Pas de connexion',true);
+}
+function vRapport(c){
+  const m=vRapport.m||auj().slice(0,7);
+  const ops=opsBoutique(btq).filter(o=>!o.annule&&String(o.date).slice(0,7)===m);
+  const parJour={},parPuce={},parVend={};
+  ops.forEach(o=>{if(!['depot','retrait','credit'].includes(o.type))return;const j=jourDe(o.date),mt=Number(o.montant)||0,cm=Number(o.commission)||0;
+    const a=parJour[j]=parJour[j]||{nb:0,vol:0,com:0};a.nb++;a.vol+=mt;a.com+=cm;
+    const p=parPuce[o.puce]=parPuce[o.puce]||{nb:0,vol:0,com:0};p.nb++;p.vol+=mt;p.com+=cm;
+    const v=parVend[o.par]=parVend[o.par]||{nb:0,vol:0};v.nb++;v.vol+=mt;});
+  const st=stats(btq,o=>String(o.date).slice(0,7)===m);
+  c.innerHTML='<div class="card"><div class="row"><div class="h" style="margin:0;flex:1">📊 Rapport du mois</div><input type="month" value="'+m+'" style="width:auto" onchange="vRapport.m=this.value;rendre()"></div>'
+    +'<div class="kpis" style="margin-top:10px"><div class="kpi">Opérations<b>'+st.nb+'</b></div><div class="kpi">Dépôts<b>'+F(st.depot)+'</b></div><div class="kpi">Retraits<b>'+F(st.retrait)+'</b></div><div class="kpi">Crédit<b>'+F(st.credit)+'</b></div><div class="kpi">Commissions estimées<b style="color:var(--acc)">'+F(st.comm)+'</b></div><div class="kpi">Commissions reçues<b style="color:var(--acc)">'+F(st.commRecue)+'</b></div></div></div>'
+    +'<div class="card"><div class="h">📱 Par puce</div><table><tr><th>Puce</th><th class="r">Opérations</th><th class="r">Volume</th><th class="r">Commission</th></tr>'+Object.entries(parPuce).map(([id,x])=>'<tr><td>'+esc(D.puces[id]?.nom||id)+'</td><td class="r">'+x.nb+'</td><td class="r">'+F(x.vol)+'</td><td class="r">'+F(x.com)+'</td></tr>').join('')+'</table></div>'
+    +'<div class="card"><div class="h">👤 Par employé</div><table><tr><th>Employé</th><th class="r">Opérations</th><th class="r">Volume</th></tr>'+Object.entries(parVend).map(([n,x])=>'<tr><td>'+esc(n)+'</td><td class="r">'+x.nb+'</td><td class="r">'+F(x.vol)+'</td></tr>').join('')+'</table></div>'
+    +'<div class="card"><div class="h">📅 Par jour</div><table><tr><th>Jour</th><th class="r">Opérations</th><th class="r">Volume</th><th class="r">Commission</th></tr>'+Object.keys(parJour).sort().reverse().map(j=>'<tr><td>'+new Date(j+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})+'</td><td class="r">'+parJour[j].nb+'</td><td class="r">'+F(parJour[j].vol)+'</td><td class="r">'+F(parJour[j].com)+'</td></tr>').join('')+'</table></div>';
+}
+function vReglages(c){
+  const ps=Object.values(D.puces).filter(p=>p.boutique===btq).sort((a,b)=>String(a.nom).localeCompare(String(b.nom),'fr'));
+  c.innerHTML='<div class="card"><div class="h">👤 '+esc(prof.nom||prof.id)+' <span class="muted">('+esc(prof.role)+')</span></div>'
+    +'<div class="row" style="flex-wrap:wrap"><button class="btn" onclick="location.href=\'../\'">🏪 Ouvrir Mon Négoce</button><button class="btn r" onclick="deconnexion()">🚪 Se déconnecter</button></div></div>'
+    +(chef()?'<div class="card"><div class="h">✏️ Corrections</div><p class="muted">Pour corriger un solde (erreur, oubli). Montant positif ou négatif.</p><div class="row" style="margin-top:8px"><button class="btn" onclick="ouvrirOp(\'ajust_puce\')">Corriger une puce</button><button class="btn" onclick="ouvrirOp(\'ajust_liquide\')">Corriger le liquide</button><button class="btn" onclick="ouvrirOp(\'commission\')">💰 Commission reçue</button></div></div>':'')
+    +'<div class="card"><div class="h">📱 Puces de '+esc(D.noms[btq]||btq)+'</div>'
+    +(ps.length?ps.map(p=>{const o=OPERATEURS[p.op]||OPERATEURS.autre;return '<div class="op"><div class="i" style="background:'+o.c+'22;color:'+o.c+'">📱</div><div style="flex:1"><b>'+esc(p.nom)+'</b>'+(p.actif===false?' <span class="muted">(désactivée)</span>':'')+'<div class="muted">'+esc(o.n)+(Number(p.taux)?' · commission '+p.taux+' %':'')+(p.seuil?' · alerte sous '+F(p.seuil):'')+'</div></div>'+(admin()?'<button class="btn sm" onclick="editerPuce(\''+p.id+'\')">Modifier</button>':'')+'</div>';}).join(''):'<p class="muted">Aucune puce.</p>')
+    +(admin()?'<button class="btn p" style="margin-top:10px" onclick="editerPuce()">➕ Ajouter une puce</button>':'<p class="muted" style="margin-top:8px">Seul l\'administrateur peut ajouter ou modifier les puces.</p>')+'</div>';
+}
+function editerPuce(id){
+  if(!admin())return;const p=id?D.puces[id]:{boutique:btq,op:'wave',taux:0,seuil:0};
+  document.getElementById('md').innerHTML='<h3><span>📱 '+(id?'Modifier la puce':'Nouvelle puce')+'</span><span onclick="fermer()" style="cursor:pointer">✕</span></h3>'
+    +'<label>Nom</label><input id="pu-nom" value="'+esc(p.nom||'')+'" placeholder="ex : Wave Rahma 77 123 45 67">'
+    +'<label>Opérateur</label><select id="pu-op">'+Object.entries(OPERATEURS).map(([k,o])=>'<option value="'+k+'"'+(p.op===k?' selected':'')+'>'+o.n+'</option>').join('')+'</select>'
+    +'<label>Boutique</label><select id="pu-btq">'+Object.keys(D.noms).map(b=>'<option value="'+b+'"'+(p.boutique===b?' selected':'')+'>'+esc(D.noms[b])+'</option>').join('')+'</select>'
+    +'<label>Commission estimée (% du montant)</label><input id="pu-taux" inputmode="decimal" value="'+(p.taux||'')+'" placeholder="ex : 0.5">'
+    +'<label>Alerte quand le solde descend sous (F)</label><input id="pu-seuil" inputmode="numeric" value="'+(p.seuil||'')+'" placeholder="ex : 50000">'
+    +(id?'<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="pu-actif" style="width:auto" '+(p.actif!==false?'checked':'')+'> Puce active</label>':'<label>Solde actuel de la puce (F)</label><input id="pu-init" inputmode="numeric" placeholder="Regardez le solde sur le téléphone">')
+    +'<button class="btn p" style="width:100%;margin-top:14px;padding:13px" onclick="sauverPuce(\''+(id||'')+'\')">✅ Enregistrer</button>';
+  ouvrir();
+}
+function sauverPuce(id){
+  const nom=document.getElementById('pu-nom').value.trim();if(!nom){toast('Donnez un nom',true);return;}
+  const p=Object.assign({},id?D.puces[id]:{},{id:id||nid('PU'),nom:nom.slice(0,60),op:document.getElementById('pu-op').value,boutique:document.getElementById('pu-btq').value,
+    taux:Number(String(document.getElementById('pu-taux').value).replace(',','.'))||0,seuil:Number(document.getElementById('pu-seuil').value)||0,maj:Date.now()});
+  if(id)p.actif=document.getElementById('pu-actif').checked;else{p.actif=true;p.cree=Date.now();}
+  const init=!id?Number(document.getElementById('pu-init').value)||0:0;
+  if(!db||!navigator.onLine){toast('Internet nécessaire pour modifier les puces',true);return;}
+  ecrire(BASE+'/puces/'+p.id,p).then(()=>{D.puces[p.id]=p;
+    if(init)enregistrerOp({id:nid('OP'),date:new Date().toISOString(),boutique:p.boutique,type:'ajust_puce',puce:p.id,montant:init,note:'Solde de départ',par:prof.nom||prof.id,parId:prof.id});
+    fermer();toast('✅ Puce enregistrée');rendre();}).catch(e=>toast('Refusé : '+(e&&e.message||''),true));
+}
+
+// ── Démarrage ──
+function demarrer(){
+  document.getElementById('ecran-login').classList.add('hide');document.getElementById('ecran-app').classList.remove('hide');
+  document.getElementById('h-user').textContent=(prof.role==='admin'?'👑 ':'')+(prof.nom||prof.id);
+  remplirBoutiques();majNet(navigator.onLine);rendre();
+  if(fbInit()){ecouter();}
+}
+window.addEventListener('online',()=>{majNet(true);envoyerAttente();});
+window.addEventListener('offline',()=>majNet(false));
+(function(){
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if(prof&&fbInit()){
+    // Session Firebase gardée par l'appareil : on vérifie qu'elle existe encore
+    firebase.auth().onAuthStateChanged(u=>{if(u){user=u;demarrer();if(navigator.onLine)db.ref('negoce_comptes/'+u.uid).once('value').then(s=>{const p=s.val();if(!p||p.actif===false){firebase.auth().signOut();localStorage.removeItem(PFX+'profil');location.reload();}else{prof=p;SS('profil',p);demarrer();}}).catch(()=>{});}
+      else if(!navigator.onLine&&prof){demarrer();}else{prof=null;localStorage.removeItem(PFX+'profil');}});
+  }else if(prof&&!navigator.onLine){demarrer();}
+})();
+</script>
+</body>
+</html>
