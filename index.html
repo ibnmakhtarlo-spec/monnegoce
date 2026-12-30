@@ -947,6 +947,7 @@ input,select,textarea{font-size:14px;}
   <div class="sec" id="sec-factures">
     <div style="display:flex;gap:6px;margin-bottom:11px;flex-wrap:wrap;">
       <input class="srch" style="flex:1;min-width:130px;" placeholder="🔍 N°, client..." id="srch-f" oninput="renderFactures()">
+      <button class="btn btn-ghost btn-sm" onclick="chercherImei()" title="Retrouver une vente par IMEI et voir la garantie">🔎 IMEI / garantie</button>
       <select id="fil-b" style="background:var(--surf2);border:1px solid var(--border2);color:var(--text);font-family:var(--font);font-size:11px;border-radius:7px;padding:5px;outline:none;" onchange="renderFactures()"><option value="">Toutes boutiques</option></select>
       <input type="date" id="fil-d-from" style="background:var(--surf2);border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:11px;border-radius:7px;padding:5px;outline:none;" onchange="renderFactures()" title="Du">
       <span style="color:var(--text2);font-size:11px;align-self:center;">→</span>
@@ -2243,6 +2244,21 @@ input,select,textarea{font-size:14px;}
 </div>
 
 <!-- PRODUIT -->
+<div class="overlay" id="modal-imei">
+  <div class="modal">
+    <div class="mtitle"><span>📱 IMEI des téléphones vendus</span><span class="mclose" onclick="closeModal('modal-imei')">✕</span></div>
+    <small style="color:var(--text2);display:block;margin-bottom:8px">Tapez *#06# sur le téléphone pour afficher l'IMEI, ou scannez le code-barres de la boîte. Il sera imprimé sur la facture avec la garantie.</small>
+    <div id="imei-lignes"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn btn-ghost" onclick="closeModal('modal-imei')">Annuler</button><button class="btn btn-gold" onclick="validerSaisieImei()">✅ Continuer la vente</button></div>
+  </div>
+</div>
+<div class="overlay" id="modal-imei-res">
+  <div class="modal">
+    <div class="mtitle"><span>🔎 Recherche IMEI / garantie</span><span class="mclose" onclick="closeModal('modal-imei-res')">✕</span></div>
+    <div id="imei-res"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn btn-ghost" onclick="chercherImei()">🔎 Autre IMEI</button><button class="btn btn-gold" onclick="closeModal('modal-imei-res')">Fermer</button></div>
+  </div>
+</div>
 <div class="overlay" id="modal-prod">
   <div class="modal lg">
     <div class="mtitle"><span id="mp-t">➕ Produit</span><span class="mclose" onclick="closeModal('modal-prod');stopCamera()">✕</span></div>
@@ -2267,6 +2283,8 @@ input,select,textarea{font-size:14px;}
         <div class="fg"><label>Seuil Alerte</label><input type="number" id="mp-al" value="2" min="0"></div>
         <button type="button" class="btn btn-sm" style="width:100%;margin-bottom:8px;" onclick="genererDescriptionLocale()">✨ Générer description &amp; prix conseillé (gratuit)</button>
         <div class="fg"><label>Unité</label><select id="mp-un"><option>pièce</option><option>unité</option><option>boîte</option><option>carton</option></select></div>
+        <div class="fg"><label>Garantie</label><select id="mp-gar"><option value="0">Pas de garantie</option><option value="1">1 mois</option><option value="3">3 mois</option><option value="6">6 mois</option><option value="12">12 mois</option><option value="24">24 mois</option></select></div>
+        <div class="fg"><label>Téléphone</label><label style="text-transform:none;font-weight:600;display:flex;gap:6px;align-items:center;color:var(--text);font-size:13px"><input type="checkbox" id="mp-imei" style="width:auto;margin:0"> Demander l'IMEI à la vente</label></div>
         <div class="fg full"><label>Description</label><textarea id="mp-desc" style="min-height:55px" placeholder="Caractéristiques, compatibilité, couleurs..."></textarea></div>
         <div class="fg full">
           <label>Photo du produit</label>
@@ -4867,6 +4885,7 @@ function validerVente(){
     toast('⛔ Complétez le prix d\'achat: '+achatZero.map(i=>i.nom).join(', '),'err');
     return;
   }
+  if(_imeiManquants().length){ouvrirSaisieImei();return;}
   const sub=cart.reduce((s,i)=>s+i.prix*i.qty,0);const r=parseFloat(document.getElementById('p-rem').value)||0;const total=sub*(1-r/100);const mode=document.getElementById('pay-mode').value;
   // ══ PROTECTION VENTE À PERTE (remise incluse) ══
   // Une remise trop forte peut faire passer le prix réel sous le prix d'achat.
@@ -4911,7 +4930,7 @@ function validerVente(){
   // ID unique: préfixe utilisateur + timestamp pour éviter collisions entre appareils
   const _fid='F'+session.user.id.replace(/[^A-Z0-9]/g,'').substring(0,3)+Date.now().toString(36).toUpperCase().slice(-5);
   DB.nextIds.f++;
-  const fac={id:_fid,boutique:session.boutique,caisse:session.caisse,vendeur:session.user.nom,userId:session.user.id,_author:session.user.id,client:client?.nom||'Anonyme',clientId:cid||null,items:cart.map(i=>({id:i.id,nom:String(i.nom),prix:Number(i.prix),achat:Number(i.achat||0),qty:Number(i.qty),unite:String(i.unite||'pièce')})),sousTotal:sub,remise:r,total,mode,acompteVerse:mode==='acompte'?acompteVerse:0,soldeAcompte:mode==='acompte'?soldeAcompte:0,date:maintenant().toISOString()};
+  const fac={id:_fid,boutique:session.boutique,caisse:session.caisse,vendeur:session.user.nom,userId:session.user.id,_author:session.user.id,client:client?.nom||'Anonyme',clientId:cid||null,items:cart.map(i=>({id:i.id,nom:String(i.nom),prix:Number(i.prix),achat:Number(i.achat||0),qty:Number(i.qty),unite:String(i.unite||'pièce'),...(Array.isArray(i.imeis)&&i.imeis.length?{imeis:i.imeis.map(String),garantie:Number(i.garantie)||0}:{})})),sousTotal:sub,remise:r,total,mode,acompteVerse:mode==='acompte'?acompteVerse:0,soldeAcompte:mode==='acompte'?soldeAcompte:0,date:maintenant().toISOString()};
   if(!fbConnected)fac._offline=true; // vente hors-ligne: à renvoyer dès le retour du réseau
   DB.factures.push(fac);if(client){client.achats=(client.achats||0)+1;client.total=(client.total||0)+total;
     // Points fidélité: 1 point par 1000 FCFA
@@ -5513,7 +5532,7 @@ function factureHTML(f){
   const s=DB.settings[f.boutique]||{};
   const c=_couleurBoutique(f.boutique),acc=`rgb(${c})`,clair=`rgb(${_melange(c,.10)})`;
   const e=v=>escapeHtml(String(v==null?'':v));
-  const items=(f.items||[]).map(i=>({nom:i.nom,qty:Number(i.qty)||0,prix:Number(i.prix)||0,unite:i.unite||''}));
+  const items=(f.items||[]).map(i=>({nom:i.nom,qty:Number(i.qty)||0,prix:Number(i.prix)||0,unite:i.unite||'',imeiTxt:_imeiTexteLigne(f,i)}));
   const sous=Number(f.sousTotal)||items.reduce((t,i)=>t+i.prix*i.qty,0);
   const remPct=Number(f.remise)||0,rem=Math.round(sous*remPct/100),total=Number(f.total)||sous-rem;
   const d=new Date(f.date);const cli=clientParId(f.clientId);
@@ -5553,7 +5572,7 @@ function factureHTML(f){
   <hr><div class="blocs"><div class="bl"><h3>${_pf?'CLIENT':'FACTURÉ À'}</h3><div class="n">${e(f.client||'Client')}</div>${cli?.tel?`<div class="g" style="font-size:8.5pt;margin-top:1mm">Tél : ${e(cli.tel)}</div>`:''}</div>
   <div class="bl"><h3>DÉTAILS</h3><table><tr><td>Date</td><td>${d.toLocaleDateString('fr-FR')}</td></tr><tr><td>Vendeur</td><td>${e(f.vendeur||'—')}</td></tr>${_pf?`<tr><td>Valable jusqu'au</td><td>${_finValidite(f)}</td></tr>`:`<tr><td>Paiement</td><td>${e(_MODES_FACT[f.mode]||f.mode||'')}</td></tr>`}</table></div></div>
   <table class="it"><thead><tr><th>DÉSIGNATION</th><th class="c">QTÉ</th><th class="r">PRIX UNIT.</th><th class="r">MONTANT</th></tr></thead><tbody>
-  ${items.map(i=>`<tr><td>${e(i.nom)}</td><td class="c g">${i.qty}${i.unite&&i.unite!=='pièce'?' '+e(i.unite):''}</td><td class="r g">${_fmtBase(i.prix)}</td><td class="r b">${_fmtBase(i.prix*i.qty)}</td></tr>`).join('')}
+  ${items.map(i=>`<tr><td>${e(i.nom)}${i.imeiTxt?`<div style="font-size:8.5pt;color:#444">${e(i.imeiTxt)}</div>`:''}</td><td class="c g">${i.qty}${i.unite&&i.unite!=='pièce'?' '+e(i.unite):''}</td><td class="r g">${_fmtBase(i.prix)}</td><td class="r b">${_fmtBase(i.prix*i.qty)}</td></tr>`).join('')}
   </tbody></table><div class="g" style="font-size:7.5pt;font-style:italic;margin-top:1.5mm">Montants en FCFA</div>
   <div class="bas"><div class="let">Arrêtée la présente ${_pf?(_titre==='DEVIS'?'offre':'facture proforma'):'facture'} à la somme de :<b>${e(lettres.charAt(0).toUpperCase()+lettres.slice(1))}</b>${(()=>{const c=imageCachet(f);if(!c)return '';const cf=reglageCachet(f.boutique);return `<div style="margin-top:5mm">Cachet et signature</div><img src="${c}" style="width:40mm;max-height:38mm;object-fit:contain;margin:1mm 0 0 4mm;display:block">${cf.mode==='image'&&cf.signataire?`<b style="margin-left:4mm">${e(cf.signataire)}</b>`:''}`;})()}</div>
   <div class="tot"><table><tr><td>Sous-total</td><td>${_fmtBase(sous)} FCFA</td></tr>${remPct>0?`<tr><td>Remise (${remPct} %)</td><td style="color:#dc2626">- ${_fmtBase(rem)} FCFA</td></tr>`:''}</table>
@@ -5706,11 +5725,11 @@ function openFactDetail(id){
   const fOrig=DB.factures.find(x=>x.id===id);if(!fOrig)return;
   const f=JSON.parse(JSON.stringify(fOrig)); // Copie profonde — protège les items du PDF
   // Vérifier intégrité des items
-  if(f.items)f.items=f.items.map(i=>({id:i.id,nom:String(i.nom||'?'),prix:Number(i.prix||0),achat:Number(i.achat||0),qty:Number(i.qty||1),unite:String(i.unite||'pièce')}));
+  if(f.items)f.items=f.items.map(i=>({id:i.id,nom:String(i.nom||'?'),prix:Number(i.prix||0),achat:Number(i.achat||0),qty:Number(i.qty||1),unite:String(i.unite||'pièce'),...(Array.isArray(i.imeis)?{imeis:i.imeis.map(String),garantie:Number(i.garantie)||0}:{})}));
   currentFact=f;const s=DB.settings[f.boutique]||{};
   document.getElementById('mfd-num').textContent=`Facture ${f.id}`;
   const acompteHTML=(f.mode==='acompte')?`<div style="background:rgba(240,165,0,.1);border:1px solid rgba(240,165,0,.3);border-radius:7px;padding:8px;margin-top:6px;font-size:11px;"><div style="display:flex;justify-content:space-between;"><span>💼 Acompte versé</span><span class="mono" style="color:var(--green);font-weight:700;">${fmt(f.acompteVerse||0)}</span></div><div style="display:flex;justify-content:space-between;margin-top:3px;"><span>⏳ Solde restant (créance)</span><span class="mono" style="color:var(--red);font-weight:700;">${fmt(f.soldeAcompte||0)}</span></div></div>`:'';
-  document.getElementById('mfd-content').innerHTML=`<div style="background:var(--surf2);border-radius:7px;padding:9px;margin-bottom:9px;font-size:11px;"><div style="font-weight:800;font-size:12px;color:var(--gold);display:flex;align-items:center;gap:7px;">${logoHTML(s.logo,26)} <span>${escapeHtml(s.nom)||getBName(f.boutique)}</span></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:9px;font-size:11px;"><div><span style="color:var(--text2)">Facture :</span> <b>${f.id}</b></div><div><span style="color:var(--text2)">Date :</span> ${new Date(f.date).toLocaleString('fr-FR')}</div><div><span style="color:var(--text2)">Client :</span> ${escapeHtml(f.client)}</div><div><span style="color:var(--text2)">Caisse :</span> <span style="color:var(--cyan)">${escapeHtml(f.caisse)}</span></div><div><span style="color:var(--text2)">Vendeur :</span> ${escapeHtml(f.vendeur)||'—'}</div><div><span style="color:var(--text2)">Mode :</span> ${IC[f.mode]||''} ${f.mode}</div></div><div class="twrap"><table><thead><tr><th>Produit</th><th>Qté</th><th>P.U.</th><th>Total</th></tr></thead><tbody>${f.items.map(i=>`<tr><td><b>${escapeHtml(i.nom)}</b></td><td>${i.qty}</td><td class="mono" style="color:var(--text2)">${fmt(i.prix)}</td><td class="mono" style="color:var(--gold);font-weight:700">${fmt(i.prix*i.qty)}</td></tr>`).join('')}</tbody></table></div><div style="border-top:1px solid var(--border);padding-top:8px;margin-top:8px;">${f.remise>0?`<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--red);margin-bottom:3px;"><span>Remise -${f.remise}%</span><span>-${fmt(f.sousTotal*f.remise/100)}</span></div>`:''}<div style="display:flex;justify-content:space-between;font-size:16px;font-weight:900;"><span>TOTAL</span><span class="mono" style="color:var(--green)">${fmt(f.total)}</span></div>${acompteHTML}</div>`;
+  document.getElementById('mfd-content').innerHTML=`<div style="background:var(--surf2);border-radius:7px;padding:9px;margin-bottom:9px;font-size:11px;"><div style="font-weight:800;font-size:12px;color:var(--gold);display:flex;align-items:center;gap:7px;">${logoHTML(s.logo,26)} <span>${escapeHtml(s.nom)||getBName(f.boutique)}</span></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:9px;font-size:11px;"><div><span style="color:var(--text2)">Facture :</span> <b>${f.id}</b></div><div><span style="color:var(--text2)">Date :</span> ${new Date(f.date).toLocaleString('fr-FR')}</div><div><span style="color:var(--text2)">Client :</span> ${escapeHtml(f.client)}</div><div><span style="color:var(--text2)">Caisse :</span> <span style="color:var(--cyan)">${escapeHtml(f.caisse)}</span></div><div><span style="color:var(--text2)">Vendeur :</span> ${escapeHtml(f.vendeur)||'—'}</div><div><span style="color:var(--text2)">Mode :</span> ${IC[f.mode]||''} ${f.mode}</div></div><div class="twrap"><table><thead><tr><th>Produit</th><th>Qté</th><th>P.U.</th><th>Total</th></tr></thead><tbody>${f.items.map(i=>`<tr><td><b>${escapeHtml(i.nom)}</b>${_imeiTexteLigne(f,i)?`<div style="font-size:11px;color:var(--text2);font-family:var(--mono)">${escapeHtml(_imeiTexteLigne(f,i))}</div>`:''}</td><td>${i.qty}</td><td class="mono" style="color:var(--text2)">${fmt(i.prix)}</td><td class="mono" style="color:var(--gold);font-weight:700">${fmt(i.prix*i.qty)}</td></tr>`).join('')}</tbody></table></div><div style="border-top:1px solid var(--border);padding-top:8px;margin-top:8px;">${f.remise>0?`<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--red);margin-bottom:3px;"><span>Remise -${f.remise}%</span><span>-${fmt(f.sousTotal*f.remise/100)}</span></div>`:''}<div style="display:flex;justify-content:space-between;font-size:16px;font-weight:900;"><span>TOTAL</span><span class="mono" style="color:var(--green)">${fmt(f.total)}</span></div>${acompteHTML}</div>`;
   switchTab('apercu');openModal('modal-fdet');
 }
 function waShare(){if(currentFact)waShareId(currentFact.id);}
@@ -6066,6 +6085,7 @@ function openModalProd(){
   document.getElementById('mp-t').textContent='➕ Nouveau Produit';document.getElementById('mp-id').value='';
   _mpAchatVisible(true);
   ['mp-nom','mp-ref','mp-code','mp-prix','mp-achat','mp-s1','mp-s2','mp-s3','mp-desc'].forEach(i=>{const el=document.getElementById(i);if(el)el.value='';});
+  try{document.getElementById('mp-imei').checked=false;document.getElementById('mp-gar').value='0';}catch(e){}
   document.getElementById('mp-al').value='2';document.getElementById('mp-cat').value='Accessoire High-Tech';document.getElementById('mp-s1').value='0';document.getElementById('mp-s2').value='0';document.getElementById('mp-s3').value='0';_mpStockLabels();
   clearProdPhoto();refreshFournSel('mp-fourn');mpShowTab('manuel');
   document.getElementById('mp-ia-photo-preview').innerHTML='📷';document.getElementById('mp-ia-analyze-btn').style.display='none';document.getElementById('mp-ia-photo-result').innerHTML='';document.getElementById('mp-ia-prefilled').style.display='none';document.getElementById('mp-ia-text-input').value='';document.getElementById('mp-ia-text-result').innerHTML='';
@@ -7571,6 +7591,7 @@ function saveProd(){
   const _ancien=eid?DB.produits.find(x=>x.id===eid):null;
   const _prodTs=_tsModif(_ancien);
   const p=Object.assign({},_ancien||{},{id:_pid,_updated:_prodTs,codeBarre:_codeSaisi,nom,ref:document.getElementById('mp-ref').value,cat:document.getElementById('mp-cat').value||'Accessoire High-Tech',fourn:document.getElementById('mp-fourn').value||'',prix,achat:parseFloat(document.getElementById('mp-achat').value)||0,s1:parseInt(document.getElementById('mp-s1').value)||0,s2:parseInt(document.getElementById('mp-s2').value)||0,...(BTQS().includes('B3')?{s3:parseInt(document.getElementById('mp-s3').value)||0}:{}),alerte:parseInt(document.getElementById('mp-al').value)||2,unite:document.getElementById('mp-un').value,desc:document.getElementById('mp-desc').value,photo:document.getElementById('mp-photo-data').value||''});
+  try{p.imei=!!document.getElementById('mp-imei')?.checked;p.garantie=Number(document.getElementById('mp-gar')?.value)||0;}catch(e){}
   if(_ancien&&_ancien.codeBarre&&_ancien.codeBarre!==_codeSaisi&&Array.isArray(p.codesAlt))p.codesAlt=p.codesAlt.filter(c=>c!==_codeSaisi);
   let _qteChangee=false;
   if(eid){const old=DB.produits.find(x=>x.id===eid);
@@ -7856,7 +7877,7 @@ function renderProduits(){try{_majEntetesBoutiques();}catch(e){}
 // Prix d'achat : saisi et modifiable par ceux qui gèrent les produits (création ET modification).
 // Les bénéfices et marges restent réservés à l'administrateur.
 function _mpAchatVisible(nouveau){const w=document.getElementById('mp-achat-wrap');if(w)w.style.display='';}
-function editProd(id){const p=DB.produits.find(x=>x.id===id);setTimeout(()=>_mpAchatVisible(false),0);document.getElementById('mp-t').textContent='✏️ Modifier';document.getElementById('mp-id').value=p.id;document.getElementById('mp-nom').value=p.nom;document.getElementById('mp-ref').value=p.ref||'';const _mc=document.getElementById('mp-code');if(_mc)_mc.value=p.codeBarre||'';document.getElementById('mp-cat').value=p.cat||'';document.getElementById('mp-prix').value=p.prix;document.getElementById('mp-achat').value=p.achat||0;document.getElementById('mp-s1').value=p.s1||0;document.getElementById('mp-s2').value=p.s2||0;document.getElementById('mp-s3').value=p.s3||0;_mpStockLabels();document.getElementById('mp-al').value=p.alerte||1;document.getElementById('mp-un').value=p.unite||'pièce';document.getElementById('mp-desc').value=p.desc||'';if(p.photo){document.getElementById('mp-photo-data').value=p.photo;document.getElementById('mp-photo-preview').innerHTML=`<img src="${p.photo}" style="width:100%;height:100%;object-fit:cover;">`;document.getElementById('mp-photo-clear').style.display='inline-flex';}else clearProdPhoto();refreshFournSel('mp-fourn',p.fourn);mpShowTab('manuel');openModal('modal-prod');}
+function editProd(id){const p=DB.produits.find(x=>x.id===id);setTimeout(()=>{try{document.getElementById('mp-imei').checked=_imeiRequis(p);document.getElementById('mp-gar').value=String(p?.garantie||0);}catch(e){}},0);setTimeout(()=>_mpAchatVisible(false),0);document.getElementById('mp-t').textContent='✏️ Modifier';document.getElementById('mp-id').value=p.id;document.getElementById('mp-nom').value=p.nom;document.getElementById('mp-ref').value=p.ref||'';const _mc=document.getElementById('mp-code');if(_mc)_mc.value=p.codeBarre||'';document.getElementById('mp-cat').value=p.cat||'';document.getElementById('mp-prix').value=p.prix;document.getElementById('mp-achat').value=p.achat||0;document.getElementById('mp-s1').value=p.s1||0;document.getElementById('mp-s2').value=p.s2||0;document.getElementById('mp-s3').value=p.s3||0;_mpStockLabels();document.getElementById('mp-al').value=p.alerte||1;document.getElementById('mp-un').value=p.unite||'pièce';document.getElementById('mp-desc').value=p.desc||'';if(p.photo){document.getElementById('mp-photo-data').value=p.photo;document.getElementById('mp-photo-preview').innerHTML=`<img src="${p.photo}" style="width:100%;height:100%;object-fit:cover;">`;document.getElementById('mp-photo-clear').style.display='inline-flex';}else clearProdPhoto();refreshFournSel('mp-fourn',p.fourn);mpShowTab('manuel');openModal('modal-prod');}
 function openTransfertStock(){
   openModal('modal-transfert');
   _remplirSensTransfert();
@@ -8265,6 +8286,65 @@ function imprimerFeuilleComptage(){
 function renderHistoInventaires(){
   const h=LS('inventaires')||[];
   return h.length?'<div style="margin-top:6px">'+h.slice(0,8).map(r=>'<div style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)"><div style="flex:1"><b>'+escapeHtml(getBName(r.boutique))+'</b> · '+new Date(r.date).toLocaleDateString('fr-FR')+' · '+r.lignes.length+' produits · '+r.lignes.filter(l=>l.ecart).length+' écart(s)</div><button class="btn btn-ghost btn-xs" onclick="imprimerRapportInventaire(\''+r.id+'\')">🖨️ Rapport</button></div>').join('')+'</div>':'<small style="color:var(--text2)">Aucun inventaire validé sur cet appareil.</small>';
+}
+
+// ── IMEI et garantie ──
+function _imeiRequis(p){if(!p)return false;if(p.imei===true)return true;if(p.imei===false)return false;return /t[ée]l[ée]phone|smartphone|portable|mobile/i.test(String(p.cat||''));}
+function _imeiNet(v){return String(v||'').replace(/\D/g,'').slice(0,17);}
+function _imeiLuhnOk(s){if(!/^\d{15}$/.test(s))return false;let t=0;for(let i=0;i<15;i++){let d=+s[14-i];if(i%2){d*=2;if(d>9)d-=9;}t+=d;}return t%10===0;}
+function _garantieFin(f,i){const m=Number(i.garantie)||0;if(!m)return null;const d=new Date(f.date);d.setMonth(d.getMonth()+m);return d;}
+function _imeiManquants(){
+  return cart.filter(i=>{const p=DB.produits.find(x=>x.id===i.id);return _imeiRequis(p)&&(!Array.isArray(i.imeis)||i.imeis.length!==Number(i.qty)||i.imeis.some(x=>!x));});
+}
+function _imeiDejaVendu(imei){
+  for(const f of (DB.factures||[])){for(const i of (f.items||[])){if(Array.isArray(i.imeis)&&i.imeis.includes(imei))return {f,i};}}
+  return null;
+}
+function ouvrirSaisieImei(){
+  const box=document.getElementById('imei-lignes');if(!box)return;
+  const lignes=cart.filter(i=>_imeiRequis(DB.produits.find(x=>x.id===i.id)));
+  box.innerHTML=lignes.map(i=>{const p=DB.produits.find(x=>x.id===i.id);const g=Number(p?.garantie)||0;const q=Number(i.qty)||1;const v=Array.isArray(i.imeis)?i.imeis:[];
+    return '<div style="margin-bottom:12px"><b>'+escapeHtml(i.nom)+'</b>'+(g?' <small style="color:var(--green)">· garantie '+g+' mois</small>':'')
+      +Array.from({length:q},(_,k)=>'<input class="imei-in" data-id="'+escapeHtml(i.id)+'" data-k="'+k+'" inputmode="numeric" placeholder="IMEI '+(q>1?(k+1)+' ':'')+'(15 chiffres — tapez *#06# sur le téléphone)" value="'+escapeHtml(v[k]||'')+'" style="display:block;width:100%;margin-top:6px;font-family:var(--mono);font-size:16px;letter-spacing:1px;padding:9px;background:var(--surf2);border:1px solid var(--border2);color:var(--text);border-radius:7px" oninput="this.value=_imeiNet(this.value);_imeiVerifChamp(this)"><div class="imei-msg" style="font-size:12px;min-height:14px"></div>').join('')+'</div>';}).join('');
+  openModal('modal-imei');
+  setTimeout(()=>{const f=box.querySelector('.imei-in');if(f)f.focus();box.querySelectorAll('.imei-in').forEach(_imeiVerifChamp);},150);
+}
+function _imeiVerifChamp(el){
+  const m=el.nextElementSibling;if(!m)return;const v=el.value;
+  if(!v){m.textContent='';return;}
+  if(v.length<15){m.innerHTML='<span style="color:var(--text2)">'+v.length+' / 15 chiffres</span>';return;}
+  const d=_imeiDejaVendu(v);
+  if(d){m.innerHTML='<span style="color:var(--red)">⚠️ Déjà vendu le '+new Date(d.f.date).toLocaleDateString('fr-FR')+' (facture '+escapeHtml(d.f.id)+')</span>';return;}
+  m.innerHTML=_imeiLuhnOk(v)?'<span style="color:var(--green)">✔ IMEI valide</span>':'<span style="color:var(--orange)">⚠️ Vérifiez : ce numéro ne ressemble pas à un IMEI</span>';
+}
+function validerSaisieImei(){
+  const ins=[...document.querySelectorAll('#imei-lignes .imei-in')];const vus=new Set();
+  for(const el of ins){const v=_imeiNet(el.value);if(v.length<15){toast('Complétez tous les IMEI (15 chiffres)','err');el.focus();return;}
+    if(vus.has(v)){toast('Le même IMEI est saisi deux fois','err');el.focus();return;}vus.add(v);}
+  const doubles=ins.map(el=>_imeiNet(el.value)).filter(v=>_imeiDejaVendu(v));
+  if(doubles.length&&!confirm('⚠️ IMEI déjà vendu auparavant : '+doubles.join(', ')+'\n\nC\'est peut-être un téléphone revenu (retour/échange) ou une erreur de saisie.\nContinuer quand même ?'))return;
+  const parId={};ins.forEach(el=>{(parId[el.dataset.id]=parId[el.dataset.id]||[])[+el.dataset.k]=_imeiNet(el.value);});
+  cart.forEach(i=>{if(parId[i.id]){const p=DB.produits.find(x=>x.id===i.id);i.imeis=parId[i.id];i.garantie=Number(p?.garantie)||0;}});
+  if(doubles.length)try{alerteSuspecte('imei','IMEI déjà vendu saisi à nouveau : '+doubles.join(', '));}catch(e){}
+  closeModal('modal-imei');validerVente();
+}
+function _imeiTexteLigne(f,i){
+  if(!Array.isArray(i.imeis)||!i.imeis.length)return '';
+  const fin=_garantieFin(f,i);
+  return 'IMEI : '+i.imeis.join(', ')+(fin?' — Garantie '+i.garantie+' mois, jusqu\'au '+fin.toLocaleDateString('fr-FR'):'');
+}
+function chercherImei(v){
+  v=_imeiNet(v!=null?v:prompt('Tapez ou scannez l\'IMEI (ou ses derniers chiffres) :')||'');
+  if(v.length<4){if(v)toast('Tapez au moins 4 chiffres','err');return null;}
+  const res=[];(DB.factures||[]).forEach(f=>(f.items||[]).forEach(i=>{(i.imeis||[]).forEach(x=>{if(x===v||(v.length<15&&x.endsWith(v)))res.push({f,i,imei:x});});}));
+  const h=res.length?res.map(({f,i,imei})=>{const fin=_garantieFin(f,i);const ok=fin&&fin>new Date();
+    return '<div style="padding:10px;border:1px solid var(--border);border-radius:9px;margin-bottom:8px"><div style="font-family:var(--mono);font-weight:800">'+escapeHtml(imei)+'</div>'
+      +'<div><b>'+escapeHtml(i.nom)+'</b> · '+fmt(i.prix)+'</div><div>Vendu le <b>'+new Date(f.date).toLocaleDateString('fr-FR')+'</b> à <b>'+escapeHtml(f.client||'—')+'</b> · '+escapeHtml(getBName(f.boutique))+' · facture '+escapeHtml(f.id)+'</div>'
+      +(fin?'<div style="margin-top:4px;font-weight:800;color:'+(ok?'var(--green)':'var(--red)')+'">'+(ok?'✅ Sous garantie jusqu\'au ':'⛔ Garantie terminée depuis le ')+fin.toLocaleDateString('fr-FR')+'</div>':'<div style="color:var(--text2)">Pas de garantie</div>')
+      +'<button class="btn btn-ghost btn-xs" style="margin-top:6px" onclick="closeModal(\'modal-imei-res\');openFactDetail(\''+escapeHtml(f.id)+'\')">🧾 Voir la facture</button></div>';}).join('')
+    :'<div style="padding:10px">Aucune vente trouvée avec l\'IMEI <b>'+escapeHtml(v)+'</b>.</div>';
+  const b=document.getElementById('imei-res');if(b){b.innerHTML=h;openModal('modal-imei-res');}
+  return res;
 }
 
 function _caBoutique(code,debut,fin){
@@ -9289,6 +9369,7 @@ function empComprendre(texte){
     return {nav:'bilan-annee'};
   if(/(faire|commencer|lancer|ouvrir) (l |un )?inventaire|comptage (du )?stock|compter (le )?stock/.test(t))
     return {nav:'inventaire-compte'};
+  {const mi=t.match(/\b(imei|garantie)\b\D*(\d{4,17})/);if(mi){setTimeout(()=>chercherImei(mi[2]),50);return {rep:'🔎 Je cherche l\'IMEI '+escapeHtml(mi[2])+'…'};}}
   // Navigation
   const mOuv=t.match(/^(ouvre|ouvrir|va (a|aux|dans|sur)|aller (a|aux)|montre|affiche|emmene.?moi (a|aux))\s*(la|le|les|l)?\s*(.+)$/);
   if(mOuv&&!/comment/.test(t)){
@@ -14724,7 +14805,7 @@ function _tEsc(v){return escapeHtml(String(v==null?'':v));}
 function ticketHTML(f,cfg){
   cfg=cfg||reglagesTicket();
   const s=DB.settings[f.boutique]||{};
-  const items=(f.items||[]).map(i=>({nom:String(i.nom||'?'),prix:Number(i.prix)||0,qty:Number(i.qty)||0}));
+  const items=(f.items||[]).map(i=>({nom:String(i.nom||'?'),prix:Number(i.prix)||0,qty:Number(i.qty)||0,imeiTxt:_imeiTexteLigne(f,i)}));
   const sub=items.reduce((t,i)=>t+i.prix*i.qty,0);
   const remPct=Number(f.remise)||0, remise=Math.round(sub*remPct/100);
   const total=Number(f.total)||Math.round(sub-remise);
@@ -14746,6 +14827,7 @@ function ticketHTML(f,cfg){
   items.forEach(i=>{
     h+=`<div class="art">${_tEsc(i.nom)}</div>`;
     h+=L(`&nbsp;&nbsp;${i.qty} x ${_fmtBase(i.prix)}`,_fmtBase(i.prix*i.qty));
+    if(i.imeiTxt)h+=`<div class="p" style="font-size:.85em">${_tEsc(i.imeiTxt)}</div>`;
   });
   h+='<div class="sep"></div>';
   h+=L(nbArt+' article'+(nbArt>1?'s':''),'');
