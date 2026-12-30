@@ -815,6 +815,7 @@ input,select,textarea{font-size:14px;}
   <div class="ni admin-nav" onclick="nav('salaires')"><span class="ic">💼</span> Salaires</div>
   <div class="ni admin-nav" onclick="nav('tresorerie')"><span class="ic">🏦</span> Trésorerie</div>
   <div class="ni admin-nav" onclick="nav('rapports')"><span class="ic">📈</span> Rapports</div>
+  <div class="ni admin-nav" onclick="nav('bilan-annee')"><span class="ic">📅</span> Bilan de l'année</div>
   <div class="ni admin-nav" onclick="nav('creances')"><span class="ic">💳</span> Créances</div>
   <div class="ni admin-nav" onclick="nav('connexions')"><span class="ic">🔑</span> Journal Connexions</div>
   <div class="ni admin-nav" onclick="nav('audit')"><span class="ic">📋</span> Journal d'Audit</div>
@@ -1456,6 +1457,20 @@ input,select,textarea{font-size:14px;}
   </div>
 
   <!-- CRÉANCES -->
+  <div class="sec" id="sec-bilan-annee">
+    <div class="card" style="padding:11px;margin-bottom:13px;">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span style="font-weight:800;">📅 Année</span>
+        <select id="ba-annee" onchange="renderBilanAnnee()" style="background:var(--surf2);border:1px solid var(--border2);color:var(--text);font-family:var(--font);border-radius:7px;padding:6px 9px;outline:none;font-weight:700"></select>
+        <select id="ba-btq" onchange="renderBilanAnnee()" style="background:var(--surf2);border:1px solid var(--border2);color:var(--text);font-family:var(--font);border-radius:7px;padding:6px 9px;outline:none;font-weight:700"></select>
+        <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-sm" onclick="imprimerBilanAnnee()">🖨️ Imprimer</button>
+          <button class="btn btn-green btn-sm" onclick="bilanAnneeWhatsApp()">📤 WhatsApp</button>
+        </div>
+      </div>
+    </div>
+    <div id="ba-contenu"></div>
+  </div>
   <div class="sec" id="sec-creances">
     <div class="kgrid" style="grid-template-columns:repeat(4,1fr);margin-bottom:13px;">
       <div class="kpi rd"><div class="klabel">Total Créances</div><div class="kval" id="cr-total">0</div></div>
@@ -4276,7 +4291,7 @@ function applyNavPerms(){
       'factures':'factures','devis':'devis','retours':'retours',
       'depenses':'depenses','produits':'produits','fournisseurs':'fournisseurs',
       'clients':'clients','dashboard':'dashboard','benefice':'benefices',
-      'inventaire':'inventaire','rapports':'rapports','creances':'clients',
+      'inventaire':'inventaire','rapports':'rapports','bilan-annee':'rapports','creances':'clients',
       'heures-fortes':'dashboard','produits-lents':'produits','top-ventes':'produits','mouvements':'produits','tresorerie':'benefices',
       'ventes-jour':'ventes_jour','ia-centre':'ia','agenda':'agenda',
     };
@@ -4320,8 +4335,8 @@ function updCSig(){document.getElementById('csig-label').textContent=session.cai
 function changeBoutique(b){session.boutique=b;appliquerCouleurBoutique(b);updCSig();renderGrid();}
 
 // ══ NAV ══
-const TITLES={accueil:'<span>Accueil</span>',caisse:'Caisse / <span>POS</span>','ventes-jour':'Ventes du <span>Jour</span>',factures:'Historique <span>Factures</span>',devis:'<span>Devis</span> / Proforma',retours:'<span>Retours</span>',depenses:'<span>Dépenses</span>',produits:'Gestion <span>Produits</span>',fournisseurs:'<span>Fournisseurs</span>',clients:'Gestion <span>Clients</span>',dashboard:'Tableau de <span>Bord</span>',benefice:'Bénéfice <span>Journalier</span>',inventaire:'Inventaire & <span>Analyses</span>','ia-centre':'Centre <span>IA</span>',agenda:'<span>Agenda</span> & Rappels',creances:'<span>Créances</span> & Relances','heures-fortes':'🔥 Heures <span>Fortes</span>','produits-lents':'🐢 Produits <span>Lents</span>',chat:'💬 Chat <span>Personnel</span>',comparaison:'📊 Comparaison <span>Boutiques</span>',previsions:'🤖 IA <span>Prévisions</span>',users:'Utilisateurs & <span>Rôles</span>','caisses-config':'Config <span>Caisses</span>',salaires:'<span>Salaires</span>',rapports:'<span>Rapports</span>',parametres:'<span>Paramètres</span>',mouvements:'🔄 Mouvements de <span>Stock</span>',tresorerie:'🏦 <span>Trésorerie</span>',connexions:'🔑 Journal des <span>Connexions</span>',audit:'📋 Journal d\'<span>Audit</span>',diagnostic:'🩺 <span>Diagnostic</span>',commandes:'🛒 À <span>Commander</span>',attente:'📋 Factures en <span>Attente</span>'};
-const RENDERS={accueil:renderAccueil,caisse:renderGrid,'ventes-jour':renderVentesJour,factures:renderFactures,devis:renderDevis,retours:renderRetours,depenses:renderDepenses,produits:renderProduits,fournisseurs:renderFourn,clients:renderClients,dashboard:renderDash,benefice:renderBenefice,inventaire:renderInventaire,'ia-centre':renderIACentre,agenda:renderAgenda,creances:renderCreances,'heures-fortes':renderHeuresFortes,'produits-lents':renderProduitsLents,chat:renderChat,comparaison:renderComparaison,previsions:()=>{},users:renderUsers,'caisses-config':renderCaissesConfig,salaires:renderSalaires,rapports:renderRapports,parametres:loadSettings,mouvements:renderMouvements,tresorerie:renderTresorerie,connexions:renderConnexions,audit:renderAudit,diagnostic:renderDiagnostic,commandes:renderCommandes,attente:renderBrouillons};
+const TITLES={'bilan-annee':'Bilan de <span>l\'année</span>',accueil:'<span>Accueil</span>',caisse:'Caisse / <span>POS</span>','ventes-jour':'Ventes du <span>Jour</span>',factures:'Historique <span>Factures</span>',devis:'<span>Devis</span> / Proforma',retours:'<span>Retours</span>',depenses:'<span>Dépenses</span>',produits:'Gestion <span>Produits</span>',fournisseurs:'<span>Fournisseurs</span>',clients:'Gestion <span>Clients</span>',dashboard:'Tableau de <span>Bord</span>',benefice:'Bénéfice <span>Journalier</span>',inventaire:'Inventaire & <span>Analyses</span>','ia-centre':'Centre <span>IA</span>',agenda:'<span>Agenda</span> & Rappels',creances:'<span>Créances</span> & Relances','heures-fortes':'🔥 Heures <span>Fortes</span>','produits-lents':'🐢 Produits <span>Lents</span>',chat:'💬 Chat <span>Personnel</span>',comparaison:'📊 Comparaison <span>Boutiques</span>',previsions:'🤖 IA <span>Prévisions</span>',users:'Utilisateurs & <span>Rôles</span>','caisses-config':'Config <span>Caisses</span>',salaires:'<span>Salaires</span>',rapports:'<span>Rapports</span>',parametres:'<span>Paramètres</span>',mouvements:'🔄 Mouvements de <span>Stock</span>',tresorerie:'🏦 <span>Trésorerie</span>',connexions:'🔑 Journal des <span>Connexions</span>',audit:'📋 Journal d\'<span>Audit</span>',diagnostic:'🩺 <span>Diagnostic</span>',commandes:'🛒 À <span>Commander</span>',attente:'📋 Factures en <span>Attente</span>'};
+const RENDERS={'bilan-annee':renderBilanAnnee,accueil:renderAccueil,caisse:renderGrid,'ventes-jour':renderVentesJour,factures:renderFactures,devis:renderDevis,retours:renderRetours,depenses:renderDepenses,produits:renderProduits,fournisseurs:renderFourn,clients:renderClients,dashboard:renderDash,benefice:renderBenefice,inventaire:renderInventaire,'ia-centre':renderIACentre,agenda:renderAgenda,creances:renderCreances,'heures-fortes':renderHeuresFortes,'produits-lents':renderProduitsLents,chat:renderChat,comparaison:renderComparaison,previsions:()=>{},users:renderUsers,'caisses-config':renderCaissesConfig,salaires:renderSalaires,rapports:renderRapports,parametres:loadSettings,mouvements:renderMouvements,tresorerie:renderTresorerie,connexions:renderConnexions,audit:renderAudit,diagnostic:renderDiagnostic,commandes:renderCommandes,attente:renderBrouillons};
 
 // ══ MEILLEURES VENTES ══
 // Classement des produits qui se vendent le plus, avec tendance et risque de rupture.
@@ -8035,6 +8050,103 @@ function _calculPerf(debut,fin){
 }
 
 // ══ TROPHÉE: classement des boutiques par chiffre d'affaires ══
+// ── Bilan de l'année (administrateur) ──
+const _MOIS_FR=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+function _bilanAnnee(an,btq){
+  const dansAn=d=>new Date(d).getFullYear()===an;
+  const okB=f=>btq==='all'||f.boutique===btq;
+  const facts=(DB.factures||[]).filter(f=>f&&f.date&&dansAn(f.date)&&okB(f));
+  const ben=f=>(f.items||[]).reduce((ss,i)=>ss+((Number(i.prix)||0)-(Number(i.achat)||0))*(Number(i.qty)||0),0);
+  const deps=(DB.depenses||[]).filter(d=>d&&d.date&&dansAn(d.date)&&(btq==='all'||!d.boutique||d.boutique===btq));
+  const mois=_MOIS_FR.map(n=>({nom:n,ca:0,ben:0,dep:0,nb:0}));
+  facts.forEach(f=>{const m=new Date(f.date).getMonth();mois[m].ca+=Number(f.total)||0;mois[m].ben+=ben(f);mois[m].nb++;});
+  deps.forEach(d=>{mois[new Date(d.date).getMonth()].dep+=Number(d.montant)||0;});
+  const tot={ca:0,ben:0,dep:0,nb:0};mois.forEach(m=>{tot.ca+=m.ca;tot.ben+=m.ben;tot.dep+=m.dep;tot.nb+=m.nb;});
+  const prev=(DB.factures||[]).filter(f=>f&&f.date&&new Date(f.date).getFullYear()===an-1&&okB(f)).reduce((s,f)=>s+(Number(f.total)||0),0);
+  const btqs=BTQS().map(b=>{const fb=(DB.factures||[]).filter(f=>f&&f.date&&dansAn(f.date)&&f.boutique===b);const ca=fb.reduce((s,f)=>s+(Number(f.total)||0),0);
+    return {b,nom:getBName(b),ca,ben:fb.reduce((s,f)=>s+ben(f),0),nb:fb.length};});
+  const P={};facts.forEach(f=>(f.items||[]).forEach(i=>{const k=i.id||i.nom;const o=P[k]=P[k]||{nom:i.nom,q:0,ca:0,ben:0};const q=Number(i.qty)||0;o.q+=q;o.ca+=(Number(i.prix)||0)*q;o.ben+=((Number(i.prix)||0)-(Number(i.achat)||0))*q;}));
+  const C={};facts.forEach(f=>{const nom=String(f.client||'').trim();if(!nom||/comptant|passage|divers|^client$/i.test(nom))return;const k=f.clientId||nom.toLowerCase();const o=C[k]=C[k]||{nom,ca:0,nb:0};o.ca+=Number(f.total)||0;o.nb++;});
+  const V={};facts.forEach(f=>{const k=f.vendeur||f.userId||'?';const o=V[k]=V[k]||{nom:k,ca:0,nb:0};o.ca+=Number(f.total)||0;o.nb++;});
+  const M={};facts.forEach(f=>{M[f.mode||'?']=(M[f.mode||'?']||0)+(Number(f.total)||0);});
+  return {an,btq,mois,tot,prev,btqs,
+    produits:Object.values(P).sort((a,b)=>b.ca-a.ca).slice(0,10),
+    clients:Object.values(C).sort((a,b)=>b.ca-a.ca).slice(0,10),
+    vendeurs:Object.values(V).sort((a,b)=>b.ca-a.ca),
+    modes:Object.entries(M).sort((a,b)=>b[1]-a[1]),
+    dettes:(DB.clients||[]).reduce((s,c)=>s+(Number(c&&c.credit)||0),0)};
+}
+const _NOM_MODES={especes:'Espèces',wave:'Wave',orange:'Orange Money',carte:'Carte',mobile:'Mobile',credit:'Crédit',acompte:'Acompte',cheque:'Chèque',virement:'Virement'};
+function _baRemplirFiltres(){
+  const sa=document.getElementById('ba-annee'),sb=document.getElementById('ba-btq');if(!sa||!sb)return;
+  if(!sa.options.length){
+    const ans=new Set((DB.factures||[]).map(f=>f&&f.date?new Date(f.date).getFullYear():null).filter(Boolean));const n=new Date();ans.add(n.getFullYear());
+    const def=(n.getMonth()===0&&n.getDate()<=20)?n.getFullYear()-1:n.getFullYear();ans.add(def);
+    [...ans].sort((a,b)=>b-a).forEach(a=>{const o=document.createElement('option');o.value=a;o.textContent=a;sa.appendChild(o);});sa.value=def;
+  }
+  if(sb.options.length!==BTQS().length+1){const v=sb.value;sb.innerHTML='<option value="all">Toutes les boutiques</option>'+BTQS().map(b=>'<option value="'+b+'">'+escapeHtml(getBName(b))+'</option>').join('');if(v)sb.value=v;}
+}
+function _baChoix(){return {an:+(document.getElementById('ba-annee')?.value||new Date().getFullYear()),btq:document.getElementById('ba-btq')?.value||'all'};}
+function renderBilanAnnee(){
+  const box=document.getElementById('ba-contenu');if(!box)return;
+  if(session.user?.role!=='admin'){box.innerHTML='<div class="card" style="padding:16px">🔒 Le bilan de l\'année est réservé à l\'administrateur.</div>';return;}
+  _baRemplirFiltres();
+  const {an,btq}=_baChoix();const d=_bilanAnnee(an,btq);const t=d.tot;
+  if(!t.nb){box.innerHTML='<div class="card" style="padding:16px">Aucune vente enregistrée en '+an+(btq!=='all'?' pour '+escapeHtml(getBName(btq)):'')+'.</div>';return;}
+  const evo=d.prev?Math.round((t.ca-d.prev)/d.prev*100):null;
+  const maxCa=Math.max(...d.mois.map(m=>m.ca),1);const best=d.mois.reduce((a,m)=>m.ca>a.ca?m:a,d.mois[0]);
+  const kpi=(l,v,c,sub)=>'<div class="kpi '+c+'"><div class="klabel">'+l+'</div><div class="kval">'+v+'</div>'+(sub?'<div class="ksub">'+sub+'</div>':'')+'</div>';
+  const tab=(titre,ent,lignes)=>'<div class="card" style="margin-bottom:13px"><div class="card-hdr"><h3>'+titre+'</h3></div><div class="twrap"><table><thead><tr>'+ent.map(e=>'<th>'+e+'</th>').join('')+'</tr></thead><tbody>'+lignes.join('')+'</tbody></table></div></div>';
+  const td=(v,st)=>'<td'+(st?' style="'+st+'"':'')+'>'+v+'</td>';const R='text-align:right;white-space:nowrap';
+  box.innerHTML='<div class="kgrid" style="margin-bottom:13px;grid-template-columns:repeat(auto-fit,minmax(165px,1fr))">'
+    +kpi('Chiffre d\'affaires '+an,fmt(t.ca),'g',evo==null?t.nb+' ventes':(evo>=0?'▲ +':'▼ ')+evo+' % par rapport à '+(an-1))
+    +kpi('Bénéfice brut',fmt(t.ben),'gr',t.ca?'Marge '+Math.round(t.ben/t.ca*100)+' %':'')
+    +kpi('Dépenses',fmt(t.dep),'rd','')
+    +kpi('Bénéfice net',fmt(t.ben-t.dep),'bl','Panier moyen '+fmt(Math.round(t.ca/t.nb)))
+    +'</div>'
+    +tab('📆 Mois par mois',['Mois','Ventes','Chiffre d\'affaires','','Bénéfice','Dépenses','Net'],d.mois.map(m=>'<tr'+(m===best?' style="background:var(--goldf)"':'')+'>'+td('<b>'+m.nom+'</b>'+(m===best?' 🏆':''))+td(m.nb,R)+td(fmt(m.ca),R+';font-weight:700')
+      +td('<div style="height:8px;border-radius:4px;background:var(--gold);width:'+Math.max(2,Math.round(m.ca/maxCa*100))+'%"></div>','min-width:90px;width:30%')+td(fmt(m.ben),R+';color:var(--green)')+td(fmt(m.dep),R+';color:var(--red)')+td(fmt(m.ben-m.dep),R+';font-weight:700')+'</tr>')
+      .concat(['<tr style="border-top:2px solid var(--gold)">'+td('<b>TOTAL</b>')+td('<b>'+t.nb+'</b>',R)+td('<b>'+fmt(t.ca)+'</b>',R)+td('')+td('<b>'+fmt(t.ben)+'</b>',R)+td('<b>'+fmt(t.dep)+'</b>',R)+td('<b>'+fmt(t.ben-t.dep)+'</b>',R)+'</tr>']))
+    +(btq==='all'?tab('🏪 Comparaison des boutiques',['Boutique','Chiffre d\'affaires','Part','Bénéfice','Marge','Ventes','Panier moyen'],d.btqs.slice().sort((a,b)=>b.ca-a.ca).map((x,i)=>'<tr>'+td((['🥇','🥈','🥉'][i]||'')+' <b>'+escapeHtml(x.nom)+'</b>')+td(fmt(x.ca),R)+td(t.ca?Math.round(x.ca/t.ca*100)+' %':'—',R)+td(fmt(x.ben),R)+td(x.ca?Math.round(x.ben/x.ca*100)+' %':'—',R)+td(x.nb,R)+td(x.nb?fmt(Math.round(x.ca/x.nb)):'—',R)+'</tr>')):'')
+    +tab('🏆 Les 10 produits qui rapportent le plus',['#','Produit','Vendus','Chiffre d\'affaires','Bénéfice'],d.produits.map((x,i)=>'<tr>'+td(i+1)+td(escapeHtml(x.nom))+td(x.q,R)+td(fmt(x.ca),R)+td(fmt(x.ben),R+';color:var(--green)')+'</tr>'))
+    +(d.clients.length?tab('⭐ Les 10 meilleurs clients',['#','Client','Achats','Total'],d.clients.map((x,i)=>'<tr>'+td(i+1)+td(escapeHtml(x.nom))+td(x.nb,R)+td(fmt(x.ca),R)+'</tr>')):'')
+    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:13px">'
+    +tab('👤 Vendeurs',['Vendeur','Ventes','Total'],d.vendeurs.map(x=>'<tr>'+td(escapeHtml(x.nom))+td(x.nb,R)+td(fmt(x.ca),R)+'</tr>'))
+    +tab('💳 Modes de paiement',['Mode','Total','Part'],d.modes.map(([m,v])=>'<tr>'+td(escapeHtml(_NOM_MODES[m]||m))+td(fmt(v),R)+td(Math.round(v/t.ca*100)+' %',R)+'</tr>'))
+    +'</div><div class="card" style="padding:12px;margin-bottom:13px">📒 Dettes clients aujourd\'hui (toutes boutiques) : <b style="color:var(--red)">'+fmt(d.dettes)+'</b></div>';
+}
+function imprimerBilanAnnee(){
+  if(session.user?.role!=='admin')return;
+  const {an,btq}=_baChoix();const d=_bilanAnnee(an,btq),t=d.tot;
+  const F=v=>_fmtBase(v)+' F';const e=escapeHtml;const R=' style="text-align:right"';
+  const tb=(titre,ent,l)=>'<h2>'+titre+'</h2><table><tr>'+ent.map((x,i)=>'<th'+(i?R:'')+'>'+x+'</th>').join('')+'</tr>'+l.join('')+'</table>';
+  const nomB=btq==='all'?BTQS().map(getBName).join(' · '):getBName(btq);
+  const w=window.open('','_blank');if(!w){toast('Autorisez les fenêtres pour imprimer','err');return;}
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Bilan '+an+'</title><style>body{font-family:Arial,sans-serif;color:#111;margin:18px;font-size:12px}h1{margin:0;font-size:20px}h2{font-size:14px;margin:16px 0 6px;border-bottom:2px solid #c9a23f;padding-bottom:3px}table{width:100%;border-collapse:collapse}th,td{padding:4px 6px;border-bottom:1px solid #ddd}th{background:#f3f3f3;text-align:left;font-size:11px}.k{display:flex;gap:8px;margin-top:10px}.k div{flex:1;border:1px solid #ccc;border-radius:6px;padding:6px}.k b{display:block;font-size:15px}@page{size:A4;margin:12mm}</style></head><body>'
+    +'<h1>Bilan de l\'année '+an+'</h1><div>'+e(nomB)+' — imprimé le '+new Date().toLocaleDateString('fr-FR')+'</div>'
+    +'<div class="k"><div>Chiffre d\'affaires<b>'+F(t.ca)+'</b>'+t.nb+' ventes</div><div>Bénéfice brut<b>'+F(t.ben)+'</b></div><div>Dépenses<b>'+F(t.dep)+'</b></div><div>Bénéfice net<b>'+F(t.ben-t.dep)+'</b></div></div>'
+    +tb('Mois par mois',['Mois','Ventes','CA','Bénéfice','Dépenses','Net'],d.mois.map(m=>'<tr><td>'+m.nom+'</td><td'+R+'>'+m.nb+'</td><td'+R+'>'+F(m.ca)+'</td><td'+R+'>'+F(m.ben)+'</td><td'+R+'>'+F(m.dep)+'</td><td'+R+'>'+F(m.ben-m.dep)+'</td></tr>').concat(['<tr><th>TOTAL</th><th'+R+'>'+t.nb+'</th><th'+R+'>'+F(t.ca)+'</th><th'+R+'>'+F(t.ben)+'</th><th'+R+'>'+F(t.dep)+'</th><th'+R+'>'+F(t.ben-t.dep)+'</th></tr>']))
+    +(btq==='all'?tb('Boutiques',['Boutique','CA','Bénéfice','Ventes'],d.btqs.map(x=>'<tr><td>'+e(x.nom)+'</td><td'+R+'>'+F(x.ca)+'</td><td'+R+'>'+F(x.ben)+'</td><td'+R+'>'+x.nb+'</td></tr>')):'')
+    +tb('Top 10 produits',['Produit','Vendus','CA','Bénéfice'],d.produits.map(x=>'<tr><td>'+e(x.nom)+'</td><td'+R+'>'+x.q+'</td><td'+R+'>'+F(x.ca)+'</td><td'+R+'>'+F(x.ben)+'</td></tr>'))
+    +(d.clients.length?tb('Top 10 clients',['Client','Achats','Total'],d.clients.map(x=>'<tr><td>'+e(x.nom)+'</td><td'+R+'>'+x.nb+'</td><td'+R+'>'+F(x.ca)+'</td></tr>')):'')
+    +tb('Vendeurs',['Vendeur','Ventes','Total'],d.vendeurs.map(x=>'<tr><td>'+e(x.nom)+'</td><td'+R+'>'+x.nb+'</td><td'+R+'>'+F(x.ca)+'</td></tr>'))
+    +tb('Modes de paiement',['Mode','Total'],d.modes.map(([m,v])=>'<tr><td>'+e(_NOM_MODES[m]||m)+'</td><td'+R+'>'+F(v)+'</td></tr>'))
+    +'<p>Dettes clients au '+new Date().toLocaleDateString('fr-FR')+' : <b>'+F(d.dettes)+'</b></p></body></html>');
+  w.document.close();setTimeout(()=>{try{w.print();}catch(e){}},300);
+}
+function bilanAnneeWhatsApp(){
+  if(session.user?.role!=='admin')return;
+  const {an,btq}=_baChoix();const d=_bilanAnnee(an,btq),t=d.tot;const F=v=>_fmtBase(v)+' F';
+  const best=d.mois.reduce((a,m)=>m.ca>a.ca?m:a,d.mois[0]);
+  const txt='📅 Bilan '+an+(btq!=='all'?' — '+getBName(btq):'')+'\n'
+    +'Chiffre d\'affaires : '+F(t.ca)+' ('+t.nb+' ventes)'+(d.prev?' · '+(t.ca>=d.prev?'+':'')+Math.round((t.ca-d.prev)/d.prev*100)+' % vs '+(an-1):'')+'\n'
+    +'Bénéfice brut : '+F(t.ben)+'\nDépenses : '+F(t.dep)+'\nBénéfice net : '+F(t.ben-t.dep)+'\n'
+    +'Meilleur mois : '+best.nom+' ('+F(best.ca)+')\n'
+    +(btq==='all'?d.btqs.map(x=>'• '+x.nom+' : '+F(x.ca)).join('\n')+'\n':'')
+    +'Top produits : '+d.produits.slice(0,3).map(x=>x.nom).join(', ');
+  window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+}
+
 function _caBoutique(code,debut,fin){
   const dans=d=>{const x=new Date(d);return x>=debut&&x<fin;};
   const facts=(DB.factures||[]).filter(f=>f&&f.date&&f.boutique===code&&dans(f.date));
@@ -9052,6 +9164,8 @@ function empComprendre(texte){
     const b=session.boutique&&session.boutique!=='all'?session.boutique:'B1';const x=statsObjectif(b);
     return {rep:'🎯 '+escapeHtml(getBName(b))+' : <b>'+fmt(x.ca)+'</b> / '+fmt(x.obj)+' ('+Math.floor(x.pct)+' %)'+(x.ca>=x.obj?' — objectif atteint 🎉':'. Il manque <b>'+fmt(x.reste)+'</b>'+(x.manque?' (≈ '+x.manque+' vente'+(x.manque>1?'s':'')+')':'')+'.')+_empPrimeTexte(x)};
   }
+  if(/bilan (de l |de |annuel|de fin d )?(annee|l annee|20\d\d)|bilan annuel|resultat de l annee/.test(t))
+    return {nav:'bilan-annee'};
   // Navigation
   const mOuv=t.match(/^(ouvre|ouvrir|va (a|aux|dans|sur)|aller (a|aux)|montre|affiche|emmene.?moi (a|aux))\s*(la|le|les|l)?\s*(.+)$/);
   if(mOuv&&!/comment/.test(t)){
