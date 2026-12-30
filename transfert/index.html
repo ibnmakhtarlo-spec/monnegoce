@@ -366,7 +366,7 @@ function vRapport(c){
 function vReglages(c){
   const ps=Object.values(D.puces).filter(p=>p.boutique===btq).sort((a,b)=>String(a.nom).localeCompare(String(b.nom),'fr'));
   c.innerHTML='<div class="card"><div class="h">👤 '+esc(prof.nom||prof.id)+' <span class="muted">('+esc(prof.role)+')</span></div>'
-    +'<div class="row" style="flex-wrap:wrap"><button class="btn" onclick="location.href=\'../\'">🏪 Ouvrir Mon Négoce</button><button class="btn r" onclick="deconnexion()">🚪 Se déconnecter</button></div></div>'
+    +'<div class="row" style="flex-wrap:wrap"><button class="btn" onclick="ouvrirMonNegoce()">🏪 Ouvrir Mon Négoce</button><button class="btn r" onclick="deconnexion()">🚪 Se déconnecter</button></div></div>'
     +(chef()?'<div class="card"><div class="h">✏️ Corrections</div><p class="muted">Pour corriger un solde (erreur, oubli). Montant positif ou négatif.</p><div class="row" style="margin-top:8px"><button class="btn" onclick="ouvrirOp(\'ajust_puce\')">Corriger une puce</button><button class="btn" onclick="ouvrirOp(\'ajust_liquide\')">Corriger le liquide</button><button class="btn" onclick="ouvrirOp(\'commission\')">💰 Commission reçue</button></div></div>':'')
     +'<div class="card"><div class="h">📱 Puces de '+esc(D.noms[btq]||btq)+'</div>'
     +(ps.length?ps.map(p=>{const o=OPERATEURS[p.op]||OPERATEURS.autre;return '<div class="op"><div class="i" style="background:'+o.c+'22;color:'+o.c+'">📱</div><div style="flex:1"><b>'+esc(p.nom)+'</b>'+(p.actif===false?' <span class="muted">(désactivée)</span>':'')+'<div class="muted">'+esc(o.n)+(Number(p.taux)?' · commission '+p.taux+' %':'')+(p.seuil?' · alerte sous '+F(p.seuil):'')+'</div></div>'+(admin()?'<button class="btn sm" onclick="editerPuce(\''+p.id+'\')">Modifier</button>':'')+'</div>';}).join(''):'<p class="muted">Aucune puce.</p>')
@@ -396,6 +396,11 @@ function sauverPuce(id){
     fermer();toast('✅ Puce enregistrée');rendre();}).catch(e=>toast('Refusé : '+(e&&e.message||''),true));
 }
 
+function ouvrirMonNegoce(){
+  const u=new URL('../',location.href).href;
+  if(/Android/i.test(navigator.userAgent)&&/^https:/.test(u)){location.href='intent://'+u.replace(/^https:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(u)+';end';return;}
+  window.open(u,'_blank');
+}
 // ── Démarrage ──
 function demarrer(){
   document.getElementById('ecran-login').classList.add('hide');document.getElementById('ecran-app').classList.remove('hide');

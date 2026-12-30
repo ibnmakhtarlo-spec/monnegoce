@@ -1,5 +1,5 @@
 // Service worker de l'application Transfert & Crédit
-const CACHE='transfert-v1';
+const CACHE='transfert-v2';
 const ASSETS=['./','./index.html','./manifest.json','./icon-transfert-192.png','./icon-transfert-512.png','./apple-touch-icon.png',
   'https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js','https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js','https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>Promise.all(ASSETS.map(a=>c.add(a).catch(()=>{})))));self.skipWaiting();});
