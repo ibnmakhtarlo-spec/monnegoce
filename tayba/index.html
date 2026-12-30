@@ -1257,6 +1257,10 @@ input,select,textarea{font-size:14px;}
 
   <!-- INVENTAIRE -->
   <div class="sec" id="sec-inventaire">
+    <div class="card" style="padding:12px;margin-bottom:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <div style="flex:1;min-width:220px"><b>🧮 Inventaire de comptage</b><br><small style="color:var(--text2)">Comptez le stock réel d'une boutique : le logiciel montre les manquants et les surplus, puis corrige le stock.</small><div id="inv-histo"></div></div>
+      <button class="btn btn-gold" onclick="ouvrirComptage()">🧮 Faire l'inventaire</button>
+    </div>
     <div class="kgrid" style="grid-template-columns:repeat(5,1fr);margin-bottom:13px;">
       <div class="kpi g"><div class="klabel">Valeur stock (vente)</div><div class="kval" id="inv-val-v">0</div></div>
       <div class="kpi bl admin-stat"><div class="klabel">Valeur stock (achat)</div><div class="kval" id="inv-val-a">0</div></div>
@@ -1470,6 +1474,24 @@ input,select,textarea{font-size:14px;}
       </div>
     </div>
     <div id="ba-contenu"></div>
+  </div>
+  <div class="sec" id="sec-inventaire-compte">
+    <div class="card" style="padding:11px;margin-bottom:10px;position:sticky;top:0;z-index:5">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button class="btn btn-ghost btn-sm" onclick="nav('inventaire')">← Inventaire</button>
+        <select id="ic-btq" onchange="invChoisirBoutique(this.value)" style="background:var(--surf2);border:1px solid var(--border2);color:var(--text);border-radius:7px;padding:6px 9px;font-weight:700"></select>
+        <input id="ic-search" placeholder="🔍 Chercher ou scanner un produit…" oninput="invFiltrer(this.value)" style="flex:1;min-width:180px;background:var(--surf2);border:1px solid var(--border2);color:var(--text);border-radius:7px;padding:7px 10px">
+      </div>
+      <div id="ic-resume" style="margin-top:8px"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+        <button class="btn btn-gold btn-sm" id="ic-valider" onclick="invValider()">✅ Valider l'inventaire</button>
+        <button class="btn btn-ghost btn-sm" onclick="imprimerFeuilleComptage()">🖨️ Feuille de comptage</button>
+        <button class="btn btn-ghost btn-sm" onclick="invToutJuste()">= Le reste est juste</button>
+        <button class="btn btn-ghost btn-sm" onclick="invAnnuler()" style="color:var(--red)">🗑️ Recommencer</button>
+      </div>
+      <small style="color:var(--text2);display:block;margin-top:6px">Comptez les articles sur l'étagère et tapez le nombre. Le comptage est gardé même si vous fermez l'application ; le stock ne change qu'au moment de « Valider ».</small>
+    </div>
+    <div class="card" style="padding:0" id="ic-contenu"></div>
   </div>
   <div class="sec" id="sec-creances">
     <div class="kgrid" style="grid-template-columns:repeat(4,1fr);margin-bottom:13px;">
@@ -4291,7 +4313,7 @@ function applyNavPerms(){
       'factures':'factures','devis':'devis','retours':'retours',
       'depenses':'depenses','produits':'produits','fournisseurs':'fournisseurs',
       'clients':'clients','dashboard':'dashboard','benefice':'benefices',
-      'inventaire':'inventaire','rapports':'rapports','bilan-annee':'rapports','creances':'clients',
+      'inventaire':'inventaire','inventaire-compte':'inventaire','rapports':'rapports','bilan-annee':'rapports','creances':'clients',
       'heures-fortes':'dashboard','produits-lents':'produits','top-ventes':'produits','mouvements':'produits','tresorerie':'benefices',
       'ventes-jour':'ventes_jour','ia-centre':'ia','agenda':'agenda',
     };
@@ -4335,8 +4357,8 @@ function updCSig(){document.getElementById('csig-label').textContent=session.cai
 function changeBoutique(b){session.boutique=b;appliquerCouleurBoutique(b);updCSig();renderGrid();}
 
 // ══ NAV ══
-const TITLES={'bilan-annee':'Bilan de <span>l\'année</span>',accueil:'<span>Accueil</span>',caisse:'Caisse / <span>POS</span>','ventes-jour':'Ventes du <span>Jour</span>',factures:'Historique <span>Factures</span>',devis:'<span>Devis</span> / Proforma',retours:'<span>Retours</span>',depenses:'<span>Dépenses</span>',produits:'Gestion <span>Produits</span>',fournisseurs:'<span>Fournisseurs</span>',clients:'Gestion <span>Clients</span>',dashboard:'Tableau de <span>Bord</span>',benefice:'Bénéfice <span>Journalier</span>',inventaire:'Inventaire & <span>Analyses</span>','ia-centre':'Centre <span>IA</span>',agenda:'<span>Agenda</span> & Rappels',creances:'<span>Créances</span> & Relances','heures-fortes':'🔥 Heures <span>Fortes</span>','produits-lents':'🐢 Produits <span>Lents</span>',chat:'💬 Chat <span>Personnel</span>',comparaison:'📊 Comparaison <span>Boutiques</span>',previsions:'🤖 IA <span>Prévisions</span>',users:'Utilisateurs & <span>Rôles</span>','caisses-config':'Config <span>Caisses</span>',salaires:'<span>Salaires</span>',rapports:'<span>Rapports</span>',parametres:'<span>Paramètres</span>',mouvements:'🔄 Mouvements de <span>Stock</span>',tresorerie:'🏦 <span>Trésorerie</span>',connexions:'🔑 Journal des <span>Connexions</span>',audit:'📋 Journal d\'<span>Audit</span>',diagnostic:'🩺 <span>Diagnostic</span>',commandes:'🛒 À <span>Commander</span>',attente:'📋 Factures en <span>Attente</span>'};
-const RENDERS={'bilan-annee':renderBilanAnnee,accueil:renderAccueil,caisse:renderGrid,'ventes-jour':renderVentesJour,factures:renderFactures,devis:renderDevis,retours:renderRetours,depenses:renderDepenses,produits:renderProduits,fournisseurs:renderFourn,clients:renderClients,dashboard:renderDash,benefice:renderBenefice,inventaire:renderInventaire,'ia-centre':renderIACentre,agenda:renderAgenda,creances:renderCreances,'heures-fortes':renderHeuresFortes,'produits-lents':renderProduitsLents,chat:renderChat,comparaison:renderComparaison,previsions:()=>{},users:renderUsers,'caisses-config':renderCaissesConfig,salaires:renderSalaires,rapports:renderRapports,parametres:loadSettings,mouvements:renderMouvements,tresorerie:renderTresorerie,connexions:renderConnexions,audit:renderAudit,diagnostic:renderDiagnostic,commandes:renderCommandes,attente:renderBrouillons};
+const TITLES={'inventaire-compte':'Inventaire — <span>comptage</span>','bilan-annee':'Bilan de <span>l\'année</span>',accueil:'<span>Accueil</span>',caisse:'Caisse / <span>POS</span>','ventes-jour':'Ventes du <span>Jour</span>',factures:'Historique <span>Factures</span>',devis:'<span>Devis</span> / Proforma',retours:'<span>Retours</span>',depenses:'<span>Dépenses</span>',produits:'Gestion <span>Produits</span>',fournisseurs:'<span>Fournisseurs</span>',clients:'Gestion <span>Clients</span>',dashboard:'Tableau de <span>Bord</span>',benefice:'Bénéfice <span>Journalier</span>',inventaire:'Inventaire & <span>Analyses</span>','ia-centre':'Centre <span>IA</span>',agenda:'<span>Agenda</span> & Rappels',creances:'<span>Créances</span> & Relances','heures-fortes':'🔥 Heures <span>Fortes</span>','produits-lents':'🐢 Produits <span>Lents</span>',chat:'💬 Chat <span>Personnel</span>',comparaison:'📊 Comparaison <span>Boutiques</span>',previsions:'🤖 IA <span>Prévisions</span>',users:'Utilisateurs & <span>Rôles</span>','caisses-config':'Config <span>Caisses</span>',salaires:'<span>Salaires</span>',rapports:'<span>Rapports</span>',parametres:'<span>Paramètres</span>',mouvements:'🔄 Mouvements de <span>Stock</span>',tresorerie:'🏦 <span>Trésorerie</span>',connexions:'🔑 Journal des <span>Connexions</span>',audit:'📋 Journal d\'<span>Audit</span>',diagnostic:'🩺 <span>Diagnostic</span>',commandes:'🛒 À <span>Commander</span>',attente:'📋 Factures en <span>Attente</span>'};
+const RENDERS={'inventaire-compte':renderComptage,'bilan-annee':renderBilanAnnee,accueil:renderAccueil,caisse:renderGrid,'ventes-jour':renderVentesJour,factures:renderFactures,devis:renderDevis,retours:renderRetours,depenses:renderDepenses,produits:renderProduits,fournisseurs:renderFourn,clients:renderClients,dashboard:renderDash,benefice:renderBenefice,inventaire:renderInventaire,'ia-centre':renderIACentre,agenda:renderAgenda,creances:renderCreances,'heures-fortes':renderHeuresFortes,'produits-lents':renderProduitsLents,chat:renderChat,comparaison:renderComparaison,previsions:()=>{},users:renderUsers,'caisses-config':renderCaissesConfig,salaires:renderSalaires,rapports:renderRapports,parametres:loadSettings,mouvements:renderMouvements,tresorerie:renderTresorerie,connexions:renderConnexions,audit:renderAudit,diagnostic:renderDiagnostic,commandes:renderCommandes,attente:renderBrouillons};
 
 // ══ MEILLEURES VENTES ══
 // Classement des produits qui se vendent le plus, avec tendance et risque de rupture.
@@ -8147,6 +8169,102 @@ function bilanAnneeWhatsApp(){
   window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
 }
 
+// ── Inventaire de comptage (stock réel) ──
+let _invB=null,_invFiltre='';
+function _invCle(b){return 'inv_brouillon_'+b;}
+function _invBrouillon(b){return LS(_invCle(b))||{date:new Date().toISOString(),c:{}};}
+function _invPeutValider(){return session.user?.role==='admin'||session.user?.role==='superviseur';}
+function ouvrirComptage(){
+  if(!_invB)_invB=(session.boutique&&session.boutique!=='all')?session.boutique:'B1';
+  nav('inventaire-compte');
+}
+function renderComptage(){
+  const box=document.getElementById('ic-contenu');if(!box)return;
+  if(!_invB)_invB=(session.boutique&&session.boutique!=='all')?session.boutique:'B1';
+  const sel=document.getElementById('ic-btq');
+  if(sel&&sel.options.length!==BTQS().length){sel.innerHTML=BTQS().map(b=>'<option value="'+b+'">'+escapeHtml(getBName(b))+'</option>').join('');}
+  if(sel)sel.value=_invB;
+  const br=_invBrouillon(_invB);const admin=session.user?.role==='admin';
+  const q=_norm(_invFiltre||'');
+  const prods=(DB.produits||[]).filter(p=>p&&p.nom).slice().sort((a,b)=>String(a.nom).localeCompare(String(b.nom),'fr'));
+  const vis=prods.filter(p=>!q||_norm(p.nom).includes(q)||String(p.ref||p.code||p.barcode||'').toLowerCase().includes(q));
+  const nbC=Object.keys(br.c).length;
+  let manq=0,trop=0,vm=0,vt=0;
+  prods.forEach(p=>{const c=br.c[p.id];if(c==null)return;const e=c-sB(p,_invB);if(e<0){manq+=-e;vm+=-e*(Number(p.achat)||0);}else if(e>0){trop+=e;vt+=e*(Number(p.achat)||0);}});
+  document.getElementById('ic-resume').innerHTML='<b>'+nbC+'</b> / '+prods.length+' produits comptés · <span style="color:var(--red)">'+manq+' manquant(s)'+(admin&&vm?' ('+fmt(vm)+')':'')+'</span> · <span style="color:var(--green)">'+trop+' en trop'+(admin&&vt?' ('+fmt(vt)+')':'')+'</span>'
+    +'<div style="height:6px;background:var(--surf3);border-radius:3px;margin-top:6px"><div style="height:6px;border-radius:3px;background:var(--gold);width:'+(prods.length?Math.round(nbC/prods.length*100):0)+'%"></div></div>';
+  box.innerHTML=vis.slice(0,400).map(p=>{const th=sB(p,_invB),c=br.c[p.id],e=c==null?null:c-th;
+    return '<div class="ic-ligne" style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--border)'+(c!=null?';background:'+(e===0?'rgba(16,185,129,.06)':'rgba(245,158,11,.07)'):'')+'">'
+      +'<div style="flex:1;min-width:0"><div style="font-weight:700;overflow:hidden;text-overflow:ellipsis">'+escapeHtml(p.nom)+'</div><small style="color:var(--text2)">Logiciel : <b>'+th+'</b>'
+      +(e==null?'':e===0?' · <span style="color:var(--green)">✔ juste</span>':' · <span style="color:'+(e<0?'var(--red)':'var(--green)')+';font-weight:800">'+(e>0?'+':'')+e+'</span>')+'</small></div>'
+      +'<input type="number" min="0" inputmode="numeric" placeholder="Compté" value="'+(c==null?'':c)+'" style="width:84px;text-align:center;font-weight:800;background:var(--surf2);border:1px solid var(--border2);color:var(--text);border-radius:7px;padding:7px" onchange="invSaisir(\''+escapeHtml(p.id)+'\',this.value)">'
+      +'<button class="btn btn-ghost btn-xs" title="Le stock est juste" onclick="invSaisir(\''+escapeHtml(p.id)+'\','+Math.max(0,th)+')">=</button></div>';}).join('')
+    +(vis.length>400?'<div style="padding:10px;color:var(--text2)">… tapez un nom pour voir les autres produits.</div>':'')
+    +(!vis.length?'<div style="padding:14px;color:var(--text2)">Aucun produit trouvé.</div>':'');
+  const bv=document.getElementById('ic-valider');if(bv)bv.style.display=_invPeutValider()?'':'none';
+}
+function invChoisirBoutique(b){_invB=b;renderComptage();}
+function invFiltrer(v){_invFiltre=v;renderComptage();const i=document.getElementById('ic-search');if(i&&document.activeElement!==i){i.focus();}}
+function invSaisir(pid,v){
+  const br=_invBrouillon(_invB);
+  if(v===''||v==null){delete br.c[pid];}else{const n=Math.max(0,Math.floor(Number(v)||0));br.c[pid]=n;}
+  br.maj=new Date().toISOString();br.par=session.user?.nom||'?';SS(_invCle(_invB),br);
+  const y=window.scrollY;renderComptage();window.scrollTo(0,y);
+}
+function invToutJuste(){
+  if(!confirm('Marquer comme « juste » tous les produits pas encore comptés de '+getBName(_invB)+' ?\n(Utile seulement si vous avez tout vérifié.)'))return;
+  const br=_invBrouillon(_invB);(DB.produits||[]).forEach(p=>{if(p&&br.c[p.id]==null)br.c[p.id]=Math.max(0,sB(p,_invB));});SS(_invCle(_invB),br);renderComptage();
+}
+function invAnnuler(){
+  if(!confirm('Effacer tout le comptage en cours de '+getBName(_invB)+' ?'))return;
+  SS(_invCle(_invB),{date:new Date().toISOString(),c:{}});renderComptage();
+}
+function invValider(){
+  if(!_invPeutValider()){toast('Seul l\'administrateur ou le superviseur peut valider l\'inventaire','err');return;}
+  const b=_invB,br=_invBrouillon(b);const ids=Object.keys(br.c);
+  if(!ids.length){toast('Aucun produit compté','err');return;}
+  const lignes=[];ids.forEach(id=>{const p=DB.produits.find(x=>x.id===id);if(!p)return;const th=sB(p,b),c=br.c[id];lignes.push({pid:id,nom:p.nom,theo:th,compte:c,ecart:c-th,achat:Number(p.achat)||0,prix:Number(p.prix)||0});});
+  const ec=lignes.filter(l=>l.ecart!==0);
+  const manq=ec.filter(l=>l.ecart<0),trop=ec.filter(l=>l.ecart>0);
+  if(!confirm('Valider l\'inventaire de '+getBName(b)+' ?\n\n'+lignes.length+' produits comptés\n'+manq.length+' produit(s) avec des manquants ('+manq.reduce((s,l)=>s-l.ecart,0)+' unités)\n'+trop.length+' produit(s) en trop ('+trop.reduce((s,l)=>s+l.ecart,0)+' unités)\n\nLe stock du logiciel sera remplacé par vos chiffres comptés.'))return;
+  const f=_sk(b);
+  ec.forEach(l=>{applyStockDelta(l.pid,f,l.ecart);logMouvement(l.pid,l.nom,'inventaire',l.ecart,b,'Inventaire : compté '+l.compte+', logiciel '+l.theo);});
+  const rec={id:'INV'+Date.now().toString(36).toUpperCase(),date:new Date().toISOString(),boutique:b,par:session.user?.nom||'?',lignes,
+    valManq:manq.reduce((s,l)=>s-l.ecart*l.achat,0),valTrop:trop.reduce((s,l)=>s+l.ecart*l.achat,0),
+    valStock:(DB.produits||[]).reduce((s,p)=>s+Math.max(0,sB(p,b))*(Number(p.achat)||0),0)};
+  const hist=LS('inventaires')||[];hist.unshift(rec);SS('inventaires',hist.slice(0,30));
+  SS(_invCle(b),{date:new Date().toISOString(),c:{}});
+  try{logAction('Inventaire validé',getBName(b)+' : '+lignes.length+' produits, '+ec.length+' écarts');}catch(e){}
+  try{if(typeof alerteSuspecte==='function'&&rec.valManq>0)alerteSuspecte('inventaire','Inventaire '+getBName(b)+' : '+manq.reduce((s,l)=>s-l.ecart,0)+' unités manquantes ('+_fmtBase(rec.valManq)+' F au prix d\'achat)');}catch(e){}
+  save();toast('✅ Inventaire validé — stock mis à jour','ok');renderComptage();
+  if(confirm('Imprimer le rapport d\'inventaire ?'))imprimerRapportInventaire(rec.id);
+}
+function imprimerRapportInventaire(id){
+  const rec=(LS('inventaires')||[]).find(x=>x.id===id);if(!rec)return;const admin=session.user?.role==='admin';
+  const F=v=>_fmtBase(v)+' F';const e=escapeHtml;const ec=rec.lignes.filter(l=>l.ecart!==0).sort((a,b)=>a.ecart-b.ecart);
+  const w=window.open('','_blank');if(!w){toast('Autorisez les fenêtres pour imprimer','err');return;}
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Inventaire '+e(getBName(rec.boutique))+'</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:18px;color:#111}h1{font-size:19px;margin:0}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}th{background:#f3f3f3}.r{text-align:right}.m{color:#b00}.p{color:#070}@page{size:A4;margin:12mm}</style></head><body>'
+    +'<h1>Rapport d\'inventaire — '+e(getBName(rec.boutique))+'</h1><div>Le '+new Date(rec.date).toLocaleString('fr-FR')+' · par '+e(rec.par)+' · '+rec.lignes.length+' produits comptés · '+ec.length+' écart(s)</div>'
+    +(admin?'<p><b>Valeur du stock (prix d\'achat) : '+F(rec.valStock)+'</b> · Manquants : <span class="m">'+F(rec.valManq)+'</span> · En trop : <span class="p">'+F(rec.valTrop)+'</span></p>':'')
+    +'<table><tr><th>Produit</th><th class="r">Logiciel</th><th class="r">Compté</th><th class="r">Écart</th>'+(admin?'<th class="r">Valeur écart</th>':'')+'</tr>'
+    +(ec.length?ec.map(l=>'<tr><td>'+e(l.nom)+'</td><td class="r">'+l.theo+'</td><td class="r">'+l.compte+'</td><td class="r '+(l.ecart<0?'m':'p')+'">'+(l.ecart>0?'+':'')+l.ecart+'</td>'+(admin?'<td class="r">'+F(l.ecart*l.achat)+'</td>':'')+'</tr>').join(''):'<tr><td colspan="5">Aucun écart : le stock était juste.</td></tr>')
+    +'</table><p style="margin-top:30px">Signature : ____________________</p></body></html>');
+  w.document.close();setTimeout(()=>{try{w.print();}catch(e){}},300);
+}
+function imprimerFeuilleComptage(){
+  const b=_invB||'B1';const e=escapeHtml;
+  const prods=(DB.produits||[]).filter(p=>p&&p.nom).slice().sort((a,c)=>String(a.nom).localeCompare(String(c.nom),'fr'));
+  const w=window.open('','_blank');if(!w){toast('Autorisez les fenêtres pour imprimer','err');return;}
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Feuille de comptage</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:16px}h1{font-size:17px;margin:0}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #999;padding:5px 6px}th{background:#eee}td.c{width:80px}@page{size:A4;margin:10mm}</style></head><body>'
+    +'<h1>Feuille de comptage — '+e(getBName(b))+'</h1><div>Date : ____/____/______ · Compté par : ____________________</div>'
+    +'<table><tr><th>#</th><th>Produit</th><th>Compté</th></tr>'+prods.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+e(p.nom)+'</td><td class="c"></td></tr>').join('')+'</table></body></html>');
+  w.document.close();setTimeout(()=>{try{w.print();}catch(e){}},300);
+}
+function renderHistoInventaires(){
+  const h=LS('inventaires')||[];
+  return h.length?'<div style="margin-top:6px">'+h.slice(0,8).map(r=>'<div style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)"><div style="flex:1"><b>'+escapeHtml(getBName(r.boutique))+'</b> · '+new Date(r.date).toLocaleDateString('fr-FR')+' · '+r.lignes.length+' produits · '+r.lignes.filter(l=>l.ecart).length+' écart(s)</div><button class="btn btn-ghost btn-xs" onclick="imprimerRapportInventaire(\''+r.id+'\')">🖨️ Rapport</button></div>').join('')+'</div>':'<small style="color:var(--text2)">Aucun inventaire validé sur cet appareil.</small>';
+}
+
 function _caBoutique(code,debut,fin){
   const dans=d=>{const x=new Date(d);return x>=debut&&x<fin;};
   const facts=(DB.factures||[]).filter(f=>f&&f.date&&f.boutique===code&&dans(f.date));
@@ -8334,6 +8452,7 @@ function renderBenefice(){
 
 // ══ INVENTAIRE ══
 function renderInventaire(){
+  try{const h=document.getElementById('inv-histo');if(h)h.innerHTML=renderHistoInventaires();}catch(e){}
   const vQty={},vBen={},vCA={};DB.factures.forEach(f=>f.items.forEach(i=>{vQty[i.id]=(vQty[i.id]||0)+i.qty;vBen[i.id]=(vBen[i.id]||0)+(i.prix-(i.achat||0))*i.qty;vCA[i.id]=(vCA[i.id]||0)+i.prix*i.qty;}));
   _retirerOptionsAdmin();
   let sortKey=document.getElementById('inv-sort')?.value||'nom';
@@ -9166,6 +9285,8 @@ function empComprendre(texte){
   }
   if(/bilan (de l |de |annuel|de fin d )?(annee|l annee|20\d\d)|bilan annuel|resultat de l annee/.test(t))
     return {nav:'bilan-annee'};
+  if(/(faire|commencer|lancer|ouvrir) (l |un )?inventaire|comptage (du )?stock|compter (le )?stock/.test(t))
+    return {nav:'inventaire-compte'};
   // Navigation
   const mOuv=t.match(/^(ouvre|ouvrir|va (a|aux|dans|sur)|aller (a|aux)|montre|affiche|emmene.?moi (a|aux))\s*(la|le|les|l)?\s*(.+)$/);
   if(mOuv&&!/comment/.test(t)){
