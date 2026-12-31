@@ -9386,7 +9386,7 @@ function empComprendre(texte){
     return {nav:'inventaire-compte'};
   {const mi=t.match(/\b(imei|garantie)\b\D*(\d{4,17})/);if(mi){setTimeout(()=>chercherImei(mi[2]),50);return {rep:'🔎 Je cherche l\'IMEI '+escapeHtml(mi[2])+'…'};}}
   if(/(application|appli|ouvre|ouvrir)?.*(transfert d.argent|transferts? et credit|depot.*retrait|puces?\b)/.test(t)&&!/\d/.test(t)&&!/transferts? (conseill|a faire)/.test(t)){ouvrirTransfert();return {rep:'💸 J\'ouvre l\'application Transfert & Crédit.'};}
-  if(/(premiere|1ere|1re) (vente|facture)|depuis quand (on vend|je vends|le logiciel|mon negoce)|(debut|commencement) des ventes/.test(t)){
+  if(/\b(premiere?s?|1ere?|1re|tout debut|toute premiere) (vente|ventes|vent|facture|achat|client)|depuis quand (on vend|je vends|le logiciel|mon negoce|ca marche)|(debut|commencement|demarrage) des ventes|vente la plus ancienne|plus ancienne (vente|facture)|date (de|du) (debut|demarrage)/.test(t)){
     const fs=(DB.factures||[]).filter(f=>f&&f.date&&!isNaN(new Date(f.date))).sort((a,b)=>new Date(a.date)-new Date(b.date));
     if(!fs.length)return {rep:'Aucune vente enregistrée pour le moment.'};
     const f=fs[0],d=new Date(f.date),j=Math.floor((Date.now()-d)/86400000);
