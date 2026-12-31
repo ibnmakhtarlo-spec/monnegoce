@@ -135,8 +135,8 @@ const TYPES={
   commission:{n:'Commission reçue',ic:'💰',c:'#34d399',puce:1,cash:0,aide:'L\'opérateur a versé votre commission sur la puce.'},
   liquide_plus:{n:'Apport de liquide',ic:'💵',c:'#22c55e',puce:0,cash:1,aide:'Vous ajoutez du liquide dans la caisse transfert.'},
   liquide_moins:{n:'Sortie de liquide',ic:'📤',c:'#ef5350',puce:0,cash:-1,aide:'Liquide retiré de la caisse (versement, dépense).'},
-  ajust_puce:{n:'Correction puce',ic:'✏️',c:'#8a94a6',puce:1,cash:0,signe:true},
-  ajust_liquide:{n:'Correction liquide',ic:'✏️',c:'#8a94a6',puce:0,cash:1,signe:true},
+  ajust_puce:{n:'Correction / solde de départ',ic:'✏️',c:'#8a94a6',puce:1,cash:0,signe:true},
+  ajust_liquide:{n:'Liquide de départ / correction',ic:'✏️',c:'#8a94a6',puce:0,cash:1,signe:true},
 };
 const OPS_RAPIDES=['depot','retrait','credit','appro','liquide_plus','liquide_moins'];
 
@@ -248,7 +248,7 @@ function vAccueil(c){
   c.innerHTML='<div class="card"><div class="h">💼 Soldes — '+esc(D.noms[btq]||btq)+'</div><div class="grid">'
     +'<div class="puce" style="--c:var(--gold)"><div class="n">💵 Liquide en caisse</div><div class="v" style="color:'+(s.cash<0?'var(--red)':'var(--t1)')+'">'+F(s.cash)+'</div></div>'
     +ps.map(p=>{const v=s.puces[p.id]||0,o=OPERATEURS[p.op]||OPERATEURS.autre;return '<div class="puce" style="--c:'+o.c+'"><div class="n">'+esc(p.nom)+'</div><div class="v">'+F(v)+'</div>'+(p.seuil&&v<p.seuil?'<div class="a">⚠️ Solde bas — à recharger</div>':'')+'</div>';}).join('')
-    +'</div>'+(!ps.length?'<p class="muted" style="margin-top:10px">Aucune puce pour cette boutique. '+(admin()?'Ajoutez-en dans <b>⚙️ Plus</b>.':'Demandez à l\'administrateur de les ajouter.')+'</p>':'')+'</div>'
+    +'</div>'+(chef()&&ps.length&&!opsBoutique(btq).some(o=>!o.annule)?'<button class="btn p" style="margin-top:10px;width:100%" onclick="ouvrirSoldesDepart()">🎯 Saisir les soldes de départ</button>':'')+(!ps.length?'<p class="muted" style="margin-top:10px">Aucune puce pour cette boutique. '+(admin()?'Ajoutez-en dans <b>⚙️ Plus</b>.':'Demandez à l\'administrateur de les ajouter.')+'</p>':'')+'</div>'
     +'<div class="card"><div class="h">➕ Nouvelle opération</div><div class="actions">'+OPS_RAPIDES.map(t=>'<button class="act" style="background:'+TYPES[t].c+'" onclick="ouvrirOp(\''+t+'\')"><span>'+TYPES[t].ic+'</span>'+TYPES[t].n+'</button>').join('')+'</div></div>'
     +'<div class="card"><div class="h">📅 Aujourd\'hui</div><div class="kpis">'
     +'<div class="kpi">Opérations<b>'+st.nb+'</b></div><div class="kpi">Dépôts<b>'+F(st.depot)+'</b></div><div class="kpi">Retraits<b>'+F(st.retrait)+'</b></div><div class="kpi">Crédit vendu<b>'+F(st.credit)+'</b></div><div class="kpi">Commissions estimées<b style="color:var(--acc)">'+F(st.comm)+'</b></div></div>'
@@ -367,6 +367,7 @@ function vReglages(c){
   const ps=Object.values(D.puces).filter(p=>p.boutique===btq).sort((a,b)=>String(a.nom).localeCompare(String(b.nom),'fr'));
   c.innerHTML='<div class="card"><div class="h">👤 '+esc(prof.nom||prof.id)+' <span class="muted">('+esc(prof.role)+')</span></div>'
     +'<div class="row" style="flex-wrap:wrap"><button class="btn" onclick="ouvrirMonNegoce()">🏪 Ouvrir Mon Négoce</button><button class="btn r" onclick="deconnexion()">🚪 Se déconnecter</button></div></div>'
+    +(chef()?'<div class="card"><div class="h">🎯 Soldes de départ</div><p class="muted">Tapez en une fois le vrai solde de chaque puce et le liquide compté : le logiciel se met à ces montants.</p><button class="btn p" style="margin-top:8px" onclick="ouvrirSoldesDepart()">🎯 Saisir les soldes de départ</button></div>':'')
     +(chef()?'<div class="card"><div class="h">✏️ Corrections</div><p class="muted">Pour corriger un solde (erreur, oubli). Montant positif ou négatif.</p><div class="row" style="margin-top:8px"><button class="btn" onclick="ouvrirOp(\'ajust_puce\')">Corriger une puce</button><button class="btn" onclick="ouvrirOp(\'ajust_liquide\')">Corriger le liquide</button><button class="btn" onclick="ouvrirOp(\'commission\')">💰 Commission reçue</button></div></div>':'')
     +'<div class="card"><div class="h">📱 Puces de '+esc(D.noms[btq]||btq)+'</div>'
     +(ps.length?ps.map(p=>{const o=OPERATEURS[p.op]||OPERATEURS.autre;return '<div class="op"><div class="i" style="background:'+o.c+'22;color:'+o.c+'">📱</div><div style="flex:1"><b>'+esc(p.nom)+'</b>'+(p.actif===false?' <span class="muted">(désactivée)</span>':'')+'<div class="muted">'+esc(o.n)+(Number(p.taux)?' · commission '+p.taux+' %':'')+(p.seuil?' · alerte sous '+F(p.seuil):'')+'</div></div>'+(admin()?'<button class="btn sm" onclick="editerPuce(\''+p.id+'\')">Modifier</button>':'')+'</div>';}).join(''):'<p class="muted">Aucune puce.</p>')
@@ -400,6 +401,30 @@ function ouvrirMonNegoce(){
   const u=new URL('../',location.href).href;
   if(/Android/i.test(navigator.userAgent)&&/^https:/.test(u)){location.href='intent://'+u.replace(/^https:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(u)+';end';return;}
   window.open(u,'_blank');
+}
+// ── Soldes de départ : on tape les vrais soldes, le logiciel crée les corrections ──
+function ouvrirSoldesDepart(){
+  if(!chef()){toast('Réservé à l\'administrateur ou au superviseur',true);return;}
+  const s=soldes(btq),ps=pucesDe(btq);
+  document.getElementById('md').innerHTML='<h3><span>🎯 Soldes de départ</span><span onclick="fermer()" style="cursor:pointer">✕</span></h3>'
+    +'<p class="muted">'+esc(D.noms[btq]||btq)+' — regardez le vrai solde de chaque puce sur son téléphone et comptez les billets. Laissez vide ce que vous ne voulez pas changer.</p>'
+    +'<table style="margin-top:8px"><tr><th>Compte</th><th class="r">Actuel</th><th class="r">Vrai solde</th></tr>'
+    +'<tr><td>💵 Liquide</td><td class="r">'+F(s.cash)+'</td><td class="r"><input id="sd-cash" inputmode="numeric" style="width:120px;text-align:right;padding:8px"></td></tr>'
+    +ps.map(p=>'<tr><td>'+esc(p.nom)+'</td><td class="r">'+F(s.puces[p.id]||0)+'</td><td class="r"><input class="sd-p" data-id="'+p.id+'" inputmode="numeric" style="width:120px;text-align:right;padding:8px"></td></tr>').join('')
+    +'</table>'+(!ps.length?'<p class="muted" style="margin-top:8px">Aucune puce : ajoutez-les d\'abord (⚙️ Plus).</p>':'')
+    +'<button class="btn p" style="width:100%;margin-top:14px;padding:13px" onclick="validerSoldesDepart()">✅ Enregistrer les soldes</button>';
+  ouvrir();
+}
+function validerSoldesDepart(){
+  const s=soldes(btq);const base={date:new Date().toISOString(),boutique:btq,par:prof.nom||prof.id,parId:prof.id,note:'Solde de départ / remise à niveau'};const ops=[];
+  const lire=v=>{v=String(v||'').replace(/[\s.]/g,'');return v===''?null:Number(v);};
+  const c=lire(document.getElementById('sd-cash').value);
+  if(c!=null&&!isNaN(c)&&c!==s.cash)ops.push(Object.assign({},base,{id:nid('OP'),type:'ajust_liquide',montant:c-s.cash}));
+  document.querySelectorAll('.sd-p').forEach(i=>{const v=lire(i.value);const id=i.dataset.id;const act=s.puces[id]||0;
+    if(v!=null&&!isNaN(v)&&v!==act)ops.push(Object.assign({},base,{id:nid('OP'),type:'ajust_puce',puce:id,montant:v-act}));});
+  if(!ops.length){toast('Rien à changer');fermer();return;}
+  ops.forEach((o,k)=>{o.date=new Date(Date.now()+k).toISOString();enregistrerOp(o);});
+  fermer();toast('✅ Soldes enregistrés');vue('accueil');
 }
 // ── Démarrage ──
 function demarrer(){
