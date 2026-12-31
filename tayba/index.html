@@ -9384,6 +9384,15 @@ function empComprendre(texte){
     return {nav:'inventaire-compte'};
   {const mi=t.match(/\b(imei|garantie)\b\D*(\d{4,17})/);if(mi){setTimeout(()=>chercherImei(mi[2]),50);return {rep:'🔎 Je cherche l\'IMEI '+escapeHtml(mi[2])+'…'};}}
   if(/(application|appli|ouvre|ouvrir)?.*(transfert d.argent|transferts? et credit|depot.*retrait|puces?\b)/.test(t)&&!/\d/.test(t)&&!/transferts? (conseill|a faire)/.test(t)){ouvrirTransfert();return {rep:'💸 J\'ouvre l\'application Transfert & Crédit.'};}
+  if(/(premiere|1ere|1re) (vente|facture)|depuis quand (on vend|je vends|le logiciel|mon negoce)|(debut|commencement) des ventes/.test(t)){
+    const fs=(DB.factures||[]).filter(f=>f&&f.date&&!isNaN(new Date(f.date))).sort((a,b)=>new Date(a.date)-new Date(b.date));
+    if(!fs.length)return {rep:'Aucune vente enregistrée pour le moment.'};
+    const f=fs[0],d=new Date(f.date),j=Math.floor((Date.now()-d)/86400000);
+    const parB=BTQS().map(b=>{const x=fs.find(y=>y.boutique===b);return x?'• '+escapeHtml(getBName(b))+' : '+new Date(x.date).toLocaleDateString('fr-FR'):null;}).filter(Boolean).join('<br>');
+    return {rep:'🥇 Première vente : <b>'+d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</b> à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})
+      +'<br>Facture <b>'+escapeHtml(f.id)+'</b> · '+escapeHtml(getBName(f.boutique))+' · '+fmt(f.total)+(f.client?' · '+escapeHtml(f.client):'')
+      +'<br>Il y a <b>'+j+' jours</b> · <b>'+fs.length+'</b> ventes depuis.<br><br>Première vente par boutique :<br>'+parB};
+  }
   // Navigation
   const mOuv=t.match(/^(ouvre|ouvrir|va (a|aux|dans|sur)|aller (a|aux)|montre|affiche|emmene.?moi (a|aux))\s*(la|le|les|l)?\s*(.+)$/);
   if(mOuv&&!/comment/.test(t)){
