@@ -69,7 +69,7 @@ nav.tabs button.on{color:var(--acc)}
 .logo{width:74px;height:74px;border-radius:20px;margin:0 auto 12px;display:block}
 .c{text-align:center}
 table{width:100%;border-collapse:collapse}td,th{padding:7px 6px;border-bottom:1px solid var(--b1);text-align:left;font-size:13.5px}th{color:var(--t2);font-size:12px}
-.r{text-align:right}
+.r{text-align:right;white-space:nowrap}
 .hide{display:none!important}
 </style>
 </head>
@@ -245,7 +245,14 @@ function rendre(){
 function pucesDe(b){return Object.values(D.puces).filter(p=>p&&p.boutique===b&&p.actif!==false).sort((a,c)=>String(a.nom).localeCompare(String(c.nom),'fr'));}
 function vAccueil(c){
   const s=soldes(btq),ps=pucesDe(btq),st=stats(btq,o=>jourDe(o.date)===auj());
-  c.innerHTML='<div class="card"><div class="h">💼 Soldes — '+esc(D.noms[btq]||btq)+'</div><div class="grid">'
+  const totUV=ps.reduce((t,p)=>t+(s.puces[p.id]||0),0);
+  const tous=chef()&&mesBoutiques().length>1?mesBoutiques().map(b=>{const x=soldes(b);const uv=pucesDe(b).reduce((t,p)=>t+(x.puces[p.id]||0),0);return {b,cash:x.cash,uv};}):null;
+  c.innerHTML='<div class="card" style="background:linear-gradient(135deg,#0d3b2c,#0f1622)"><div class="h">🧮 Total — '+esc(D.noms[btq]||btq)+'</div><div class="kpis">'
+    +'<div class="kpi">💵 Liquide<b>'+F(s.cash)+'</b></div><div class="kpi">📱 UV (toutes les puces)<b>'+F(totUV)+'</b></div><div class="kpi" style="background:rgba(16,185,129,.15)">💼 Total liquide + UV<b style="color:var(--acc)">'+F(s.cash+totUV)+'</b></div></div>'
+    +(tous?'<table style="margin-top:10px;font-size:12.5px"><tr><th>Boutique</th><th class="r">Liquide</th><th class="r">UV</th><th class="r">Total</th></tr>'+tous.map(x=>'<tr><td>'+esc(D.noms[x.b]||x.b)+'</td><td class="r">'+F(x.cash)+'</td><td class="r">'+F(x.uv)+'</td><td class="r"><b>'+F(x.cash+x.uv)+'</b></td></tr>').join('')
+      +'<tr><th>TOUTES</th><th class="r">'+F(tous.reduce((t,x)=>t+x.cash,0))+'</th><th class="r">'+F(tous.reduce((t,x)=>t+x.uv,0))+'</th><th class="r" style="color:var(--acc)">'+F(tous.reduce((t,x)=>t+x.cash+x.uv,0))+'</th></tr></table>':'')
+    +'</div>'
+    +'<div class="card"><div class="h">💼 Soldes — '+esc(D.noms[btq]||btq)+'</div><div class="grid">'
     +'<div class="puce" style="--c:var(--gold)"><div class="n">💵 Liquide en caisse</div><div class="v" style="color:'+(s.cash<0?'var(--red)':'var(--t1)')+'">'+F(s.cash)+'</div></div>'
     +ps.map(p=>{const v=s.puces[p.id]||0,o=OPERATEURS[p.op]||OPERATEURS.autre;return '<div class="puce" style="--c:'+o.c+'"><div class="n">'+esc(p.nom)+'</div><div class="v">'+F(v)+'</div>'+(p.seuil&&v<p.seuil?'<div class="a">⚠️ Solde bas — à recharger</div>':'')+'</div>';}).join('')
     +'</div>'+(chef()&&ps.length&&!opsBoutique(btq).some(o=>!o.annule)?'<button class="btn p" style="margin-top:10px;width:100%" onclick="ouvrirSoldesDepart()">🎯 Saisir les soldes de départ</button>':'')+(!ps.length?'<p class="muted" style="margin-top:10px">Aucune puce pour cette boutique. '+(admin()?'Ajoutez-en dans <b>⚙️ Plus</b>.':'Demandez à l\'administrateur de les ajouter.')+'</p>':'')+'</div>'
