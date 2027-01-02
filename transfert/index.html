@@ -136,15 +136,17 @@ const TYPES={
   liquide_plus:{n:'Apport de liquide',ic:'💵',c:'#22c55e',puce:0,cash:1,aide:'Vous ajoutez du liquide dans la caisse transfert.'},
   liquide_moins:{n:'Sortie de liquide',ic:'📤',c:'#ef5350',puce:0,cash:-1,aide:'Liquide retiré de la caisse (versement, dépense).'},
   echange:{n:'Échange UV',ic:'🔁',c:'#06b6d4',puce:0,cash:0,aide:'Le client vous envoie sur une puce (ex : Orange Money) et vous lui envoyez sur une autre (ex : Wave).'},
+  facture:{n:'Facture / Woyofal',ic:'⚡',c:'#eab308',puce:-1,cash:1},
+  apport_boutique:{n:'Argent de la boutique',ic:'🏪',c:'#f97316',puce:0,cash:0},
   regl_depot:{n:'Paiement reçu',ic:'💵',c:'#10b981',puce:0,cash:1},
   regl_retrait:{n:'Argent donné au client',ic:'💵',c:'#4f8ff7',puce:0,cash:-1},
   ajust_puce:{n:'Correction / solde de départ',ic:'✏️',c:'#8a94a6',puce:1,cash:0,signe:true},
   ajust_liquide:{n:'Liquide de départ / correction',ic:'✏️',c:'#8a94a6',puce:0,cash:1,signe:true},
 };
-const OPS_RAPIDES=['depot','retrait','credit','echange','appro','liquide_plus','liquide_moins'];
+const OPS_RAPIDES=['depot','retrait','credit','facture','echange','apport_boutique','appro','liquide_plus','liquide_moins'];
 
 let fb=null,db=null,user=null,prof=LS('profil'),btq=LS('btq')||'B1',ecran='accueil';
-let D={bases:LS('bases')||{},puces:LS('puces')||{},ops:LS('ops')||{},clotures:LS('clotures')||{},noms:LS('noms')||{B1:'Rahma Telecom',B2:'Rayane Telecom',B3:'Al Amana Telecom'}};
+let D={caisses:LS('caisses')||[],bases:LS('bases')||{},puces:LS('puces')||{},ops:LS('ops')||{},clotures:LS('clotures')||{},noms:LS('noms')||{B1:'Rahma Telecom',B2:'Rayane Telecom',B3:'Al Amana Telecom'}};
 let attente=LS('attente')||{};   // opérations pas encore envoyées (hors ligne)
 const chef=()=>prof&&(prof.role==='admin'||prof.role==='superviseur');
 const admin=()=>prof&&prof.role==='admin';
@@ -191,6 +193,7 @@ function ecouter(){
   }).catch(e=>console.warn(e));
   const d62=new Date();d62.setDate(d62.getDate()-62);
   db.ref(BASE+'/clotures').orderByChild('date').startAt(d62.toISOString()).on('value',s=>{D.clotures=s.val()||{};SS('clotures',D.clotures);if(ecran==='cloture')rendre();});
+  db.ref('negoce/shared/data/caisses').once('value').then(s=>{const v=s.val();D.caisses=(Array.isArray(v)?v:Object.values(v||{})).filter(Boolean);SS('caisses',D.caisses);}).catch(()=>{});
   db.ref('negoce/shared/data/settings').once('value').then(s=>{const st=s.val()||{};const n={};['B1','B2','B3'].forEach(b=>{if(st[b]&&st[b].nom)n[b]=st[b].nom;});if(Object.keys(n).length){D.noms=n;SS('noms',n);remplirBoutiques();rendre();}}).catch(()=>{});
 }
 function majNet(on){const e=document.getElementById('h-net');if(!e)return;const n=Object.keys(attente).length;e.className='net '+(on?'on':'off');e.textContent=on?(n?'⏳ '+n:'● En ligne'):'● Hors ligne'+(n?' ('+n+')':'');}
@@ -213,6 +216,8 @@ function soldes(b,avant){
   const s={cash:Number(base.cash)||0,puces:{}};Object.values(D.puces).forEach(p=>{if(p.boutique===b)s.puces[p.id]=0;});
   Object.entries(base.puces||{}).forEach(([k,v])=>{s.puces[k]=(s.puces[k]||0)+(Number(v)||0);});
   opsBoutique(b).filter(o=>(!base.date||o.date>=base.date)&&(!avant||o.date<avant)).forEach(o=>{if(o.annule)return;const T=TYPES[o.type];if(!T)return;const m=Number(o.montant)||0;
+    if(o.type==='apport_boutique'){if(o.puce)s.puces[o.puce]=(s.puces[o.puce]||0)+m;else s.cash+=m;return;}
+    if(o.type==='facture'&&!o.nonPaye)s.cash+=Number(o.frais)||0;
     if(o.type==='echange'){s.puces[o.puce]=(s.puces[o.puce]||0)+m;s.puces[o.puce2]=(s.puces[o.puce2]||0)-(Number(o.montant2)||0);s.cash+=Number(o.fraisCash)||0;return;}
     if(T.puce&&o.puce!=null)s.puces[o.puce]=(s.puces[o.puce]||0)+T.puce*m;if(T.cash&&!o.nonPaye)s.cash+=T.cash*m;});
   return s;
@@ -229,8 +234,8 @@ function avancerBases(){
     ecrire(BASE+'/bases/'+b,nb).then(()=>{D.bases[b]=nb;SS('bases',D.bases);}).catch(e=>console.warn('base',e));});
 }
 function stats(b,filtre){
-  const r={nb:0,depot:0,retrait:0,credit:0,echange:0,comm:0,commRecue:0};
-  opsBoutique(b).filter(o=>!o.annule&&filtre(o)).forEach(o=>{const m=Number(o.montant)||0;if(['depot','retrait','credit'].includes(o.type)){r.nb++;r[o.type]+=m;r.comm+=Number(o.commission)||0;}if(o.type==='echange'){r.nb++;r.echange+=m;r.comm+=Number(o.commission)||0;}if(o.type==='commission')r.commRecue+=m;});
+  const r={nb:0,depot:0,retrait:0,credit:0,echange:0,facture:0,boutique:0,comm:0,commRecue:0};
+  opsBoutique(b).filter(o=>!o.annule&&filtre(o)).forEach(o=>{const m=Number(o.montant)||0;if(['depot','retrait','credit'].includes(o.type)){r.nb++;r[o.type]+=m;r.comm+=Number(o.commission)||0;}if(o.type==='echange'||o.type==='facture'){r.nb++;r[o.type]+=m;r.comm+=Number(o.commission)||0;}if(o.type==='apport_boutique')r.boutique+=m;if(o.type==='commission')r.commRecue+=m;});
   return r;
 }
 
@@ -263,14 +268,14 @@ function vAccueil(c){
     +htmlAttente(btq)
     +'<div class="card"><div class="h">➕ Nouvelle opération</div><div class="actions">'+OPS_RAPIDES.map(t=>'<button class="act" style="background:'+TYPES[t].c+'" onclick="ouvrirOp(\''+t+'\')"><span>'+TYPES[t].ic+'</span>'+TYPES[t].n+'</button>').join('')+'</div></div>'
     +'<div class="card"><div class="h">📅 Aujourd\'hui</div><div class="kpis">'
-    +'<div class="kpi">Opérations<b>'+st.nb+'</b></div><div class="kpi">Dépôts<b>'+F(st.depot)+'</b></div><div class="kpi">Retraits<b>'+F(st.retrait)+'</b></div><div class="kpi">Crédit vendu<b>'+F(st.credit)+'</b></div><div class="kpi">Échanges UV<b>'+F(st.echange)+'</b></div><div class="kpi">Commissions estimées<b style="color:var(--acc)">'+F(st.comm)+'</b></div></div>'
+    +'<div class="kpi">Opérations<b>'+st.nb+'</b></div><div class="kpi">Dépôts<b>'+F(st.depot)+'</b></div><div class="kpi">Retraits<b>'+F(st.retrait)+'</b></div><div class="kpi">Crédit vendu<b>'+F(st.credit)+'</b></div><div class="kpi">Échanges UV<b>'+F(st.echange)+'</b></div><div class="kpi">Factures / Woyofal<b>'+F(st.facture)+'</b></div><div class="kpi">Reçu des boutiques<b>'+F(st.boutique)+'</b></div><div class="kpi">Commissions estimées<b style="color:var(--acc)">'+F(st.comm)+'</b></div></div>'
     +'<div style="margin-top:10px">'+listeOps(opsBoutique(btq).filter(o=>jourDe(o.date)===auj()).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8))+'</div></div>';
 }
 function listeOps(ops){
   if(!ops.length)return '<p class="muted">Aucune opération.</p>';
   return ops.map(o=>{const T=TYPES[o.type]||{n:o.type,ic:'•',c:'#888'};const p=D.puces[o.puce];const sg=T.cash>0||(!T.cash&&T.puce>0)?'+':T.cash<0?'−':'';
-    return '<div class="op'+(o.annule?' annule':'')+'"><div class="i" style="background:'+T.c+'22;color:'+T.c+'">'+T.ic+'</div><div style="flex:1;min-width:0"><div style="font-weight:700">'+T.n+(o.type==='echange'?' · '+esc(p?.nom||'?')+' → '+esc(D.puces[o.puce2]?.nom||'?'):p?' · '+esc(p.nom):'')+'</div><div class="muted">'
-      +new Date(o.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(jourDe(o.date)!==auj()?' '+new Date(o.date).toLocaleDateString('fr-FR'):'')+' · '+esc(o.par||'')+(o.tel?' · '+esc(o.tel):'')+(o.client?' · '+esc(o.client):'')+(o.nonPaye?(' · <b style="color:var(--orange)">'+(o.type==='retrait'?'billets à donner':'non payé')+'</b>'):'')+(o.note?' · '+esc(o.note):'')+(attente[o.id]?' · ⏳':'')+(o.annule?' · annulée':'')+'</div></div>'
+    return '<div class="op'+(o.annule?' annule':'')+'"><div class="i" style="background:'+T.c+'22;color:'+T.c+'">'+T.ic+'</div><div style="flex:1;min-width:0"><div style="font-weight:700">'+T.n+(o.type==='echange'?' · '+esc(p?.nom||'?')+' → '+esc(D.puces[o.puce2]?.nom||'?'):o.type==='facture'?' · '+esc((SERVICES[o.service]?.n||'').split(' —')[0])+(o.ref_client?' '+esc(o.ref_client):''):o.type==='apport_boutique'?' · '+esc(nomCaisse(o.caisseSrc))+' → '+(p?esc(p.nom):'liquide'):p?' · '+esc(p.nom):'')+'</div><div class="muted">'
+      +new Date(o.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(jourDe(o.date)!==auj()?' '+new Date(o.date).toLocaleDateString('fr-FR'):'')+' · '+esc(o.par||'')+(o.tel?' · '+esc(o.tel):'')+(o.code?' · 🔑 '+esc(o.code):'')+(o.client?' · '+esc(o.client):'')+(o.nonPaye?(' · <b style="color:var(--orange)">'+(o.type==='retrait'?'billets à donner':'non payé')+'</b>'):'')+(o.note?' · '+esc(o.note):'')+(attente[o.id]?' · ⏳':'')+(o.annule?' · annulée':'')+'</div></div>'
       +'<div style="text-align:right"><div class="m">'+F(o.montant)+'</div>'+(Number(o.commission)?'<div class="muted" style="color:var(--acc)">+'+F(o.commission)+'</div>':'')
       +(!o.annule&&peutAnnuler(o)?'<button class="btn sm r" style="margin-top:3px" onclick="annuler(\''+o.id+'\')">Annuler</button>':'')+'</div></div>';}).join('');
 }
@@ -284,6 +289,8 @@ function annuler(id){
 let _op=null;
 function ouvrirOp(type){
   if(type==='echange')return ouvrirEchange();
+  if(type==='facture')return ouvrirFacture();
+  if(type==='apport_boutique')return ouvrirApportBoutique();
   _op={type};const ps=pucesDe(btq);const T=TYPES[type];
   if(T.puce&&!ps.length){toast('Ajoutez d\'abord une puce (⚙️ Plus)',true);return;}
   const md=document.getElementById('md');
@@ -365,8 +372,8 @@ function validerEchange(){
 // ── Opérations pas encore payées (dépôt/crédit non encaissé, retrait pas encore versé) ──
 function _reglesDe(id){return Object.values(D.ops).filter(o=>o&&!o.annule&&o.ref===id&&(o.type==='regl_depot'||o.type==='regl_retrait')).reduce((t,o)=>t+(Number(o.montant)||0),0);}
 function enAttente(b){
-  return opsBoutique(b).filter(o=>o.nonPaye&&!o.annule&&['depot','retrait','credit'].includes(o.type))
-    .map(o=>({o,reste:(Number(o.montant)||0)-_reglesDe(o.id)})).filter(x=>x.reste>0).sort((a,c)=>a.o.date.localeCompare(c.o.date));
+  return opsBoutique(b).filter(o=>o.nonPaye&&!o.annule&&['depot','retrait','credit','facture'].includes(o.type))
+    .map(o=>({o,reste:(Number(o.montant)||0)+(Number(o.frais)||0)-_reglesDe(o.id)})).filter(x=>x.reste>0).sort((a,c)=>a.o.date.localeCompare(c.o.date));
 }
 function totauxAttente(b){const l=enAttente(b);return {recevoir:l.filter(x=>x.o.type!=='retrait').reduce((t,x)=>t+x.reste,0),donner:l.filter(x=>x.o.type==='retrait').reduce((t,x)=>t+x.reste,0),l};}
 function htmlAttente(b){
@@ -399,9 +406,68 @@ function rappelAttente(id){
 function majNonPaye(){
   const c=document.getElementById('o-np');const z=document.getElementById('o-np-z');if(!c||!z)return;z.style.display=c.checked?'':'none';majComm();
 }
+// ── Paiement de factures et services (Senelec, Woyofal, Sen'Eau…) ──
+const SERVICES={senelec:{n:'Senelec — facture',ref:'N° de police / facture'},woyofal:{n:'Woyofal — recharge',ref:'N° de compteur',code:true},seneau:{n:'Sen\'Eau — facture d\'eau',ref:'N° de police'},
+  rapido:{n:'Rapido (péage)',ref:'N° de badge'},canal:{n:'Canal+ — abonnement',ref:'N° d\'abonné'},autre:{n:'Autre service',ref:'Référence'}};
+function ouvrirFacture(){
+  const ps=pucesDe(btq);if(!ps.length){toast('Ajoutez d\'abord une puce (⚙️ Plus)',true);return;}
+  _op={type:'facture'};const s=soldes(btq);const num="this.value=this.value.replace(/\\D/g,'');";
+  document.getElementById('md').innerHTML='<h3><span>⚡ Facture / Woyofal</span><span onclick="fermer()" style="cursor:pointer">✕</span></h3><p class="muted">Le client paie en liquide, vous payez avec une puce.</p>'
+    +'<label>Service</label><select id="f-svc" onchange="majFacture()">'+Object.entries(SERVICES).map(([k,v])=>'<option value="'+k+'">'+v.n+'</option>').join('')+'</select>'
+    +'<label id="f-ref-l">N° de police / facture</label><input id="f-ref" inputmode="numeric" placeholder="ex : 1234567890">'
+    +'<label>Montant payé (F)</label><input id="o-mt" class="big" inputmode="numeric" placeholder="0" oninput="'+num+'majFacture()">'
+    +'<label>Frais pris au client (F, facultatif)</label><input id="f-frais" inputmode="numeric" placeholder="0" oninput="'+num+'majFacture()">'
+    +'<label>Payé avec la puce</label><select id="o-puce" onchange="majFacture()">'+ps.map(p=>'<option value="'+p.id+'">'+esc(p.nom)+' — '+F(s.puces[p.id]||0)+'</option>').join('')+'</select>'
+    +'<div id="f-code-z" style="display:none"><label>Code Woyofal reçu (20 chiffres)</label><input id="f-code" inputmode="numeric" placeholder="xxxx xxxx xxxx xxxx xxxx" style="font-family:monospace;letter-spacing:1px"></div>'
+    +'<label style="display:flex;gap:8px;align-items:center;margin-top:14px;color:var(--t1);font-size:14px;background:var(--s2);border:1px solid var(--b1);border-radius:9px;padding:10px"><input type="checkbox" id="o-np" style="width:auto" onchange="majNonPaye()"> ⏳ Le client n\'a pas encore payé (il paiera plus tard)</label><div id="o-np-z" style="display:none"><label>Nom du client (obligatoire)</label><input id="o-cli" placeholder="ex : Moussa Diop"></div>'
+    +'<label>Téléphone du client (facultatif — pour lui envoyer le reçu'+' et le code)</label><input id="o-tel" inputmode="tel" placeholder="77 000 00 00">'
+    +'<div id="f-tot" style="margin-top:10px;font-weight:800"></div><div id="o-alerte" style="margin-top:6px;font-weight:700;color:var(--orange)"></div>'
+    +'<button class="btn p" style="width:100%;margin-top:14px;padding:14px;font-size:16px" onclick="validerFacture()">✅ Enregistrer</button>';
+  ouvrir();majFacture();
+}
+function majFacture(){
+  const k=document.getElementById('f-svc').value,S=SERVICES[k];
+  document.getElementById('f-ref-l').textContent=S.ref;document.getElementById('f-code-z').style.display=S.code?'':'none';
+  const m=Number(document.getElementById('o-mt').value)||0,fr=Number(document.getElementById('f-frais').value)||0,pid=document.getElementById('o-puce').value,s=soldes(btq);
+  document.getElementById('f-tot').innerHTML=m?'Le client paie : <b>'+F(m+fr)+'</b>'+(fr?' · votre gain : <span style="color:var(--acc)">'+F(fr)+'</span>':''):'';
+  document.getElementById('o-alerte').textContent=m>(s.puces[pid]||0)?'⚠️ '+(D.puces[pid]?.nom||'La puce')+' n\'a que '+F(s.puces[pid]||0)+'.':'';
+}
+function validerFacture(){
+  const k=document.getElementById('f-svc').value,m=Number(document.getElementById('o-mt').value)||0,fr=Number(document.getElementById('f-frais').value)||0;
+  if(m<=0){toast('Tapez le montant',true);return;}if(m>50000000){toast('Montant trop grand',true);return;}
+  const ref=document.getElementById('f-ref').value.trim();
+  const al=document.getElementById('o-alerte').textContent;if(al&&!confirm(al+'\n\nEnregistrer quand même ?'))return;
+  const op={id:nid('OP'),date:new Date().toISOString(),boutique:btq,type:'facture',service:k,puce:document.getElementById('o-puce').value,montant:m,par:prof.nom||prof.id,parId:prof.id};
+  if(fr){op.frais=fr;op.commission=fr;}if(ref)op.ref_client=ref.slice(0,40);
+  const code=(document.getElementById('f-code')?.value||'').replace(/[^\d]/g,'');if(code)op.code=code.slice(0,30);
+  if(document.getElementById('o-np').checked){const cl=document.getElementById('o-cli').value.trim();if(!cl){toast('Tapez le nom du client',true);return;}op.nonPaye=true;op.client=cl.slice(0,60);}
+  const tel=document.getElementById('o-tel').value.trim();if(tel)op.tel=tel.slice(0,20);
+  enregistrerOp(op);fermer();toast('✅ '+SERVICES[k].n+' de '+F(m)+' enregistré');
+  if(op.tel&&confirm('Envoyer le reçu'+(op.code?' et le code Woyofal':'')+' au client sur WhatsApp ?'))recuWa(op);
+}
+// ── Argent venant des ventes de la boutique (Mon Négoce) ──
+function nomCaisse(id){const c=(D.caisses||[]).find(x=>x&&x.id===id);return c?(c.nom+(c.boutique&&D.noms[c.boutique]?' — '+D.noms[c.boutique]:'')):(id||'Caisse');}
+function ouvrirApportBoutique(){
+  const cs=(D.caisses||[]).filter(c=>c&&c.id&&c.actif!==false);const ps=pucesDe(btq);_op={type:'apport_boutique'};
+  const num="this.value=this.value.replace(/\\D/g,'');";
+  document.getElementById('md').innerHTML='<h3><span>🏪 Argent de la boutique</span><span onclick="fermer()" style="cursor:pointer">✕</span></h3><p class="muted">Les ventes de la boutique approvisionnent le transfert. La caisse de la boutique en tient compte à sa clôture dans Mon Négoce.</p>'
+    +'<label>Pris dans la caisse</label><select id="ab-c">'+(cs.length?cs.map(c=>'<option value="'+esc(c.id)+'"'+(c.boutique===btq?' selected':'')+'>'+esc(nomCaisse(c.id))+'</option>').join(''):'<option value="">Caisse de la boutique</option>')+'</select>'
+    +'<label>Montant (F)</label><input id="o-mt" class="big" inputmode="numeric" placeholder="0" oninput="'+num+'">'
+    +'<label>Pour</label><select id="ab-d"><option value="">💵 Le liquide du transfert</option>'+ps.map(p=>'<option value="'+p.id+'">📱 Acheter de l\'UV sur '+esc(p.nom)+'</option>').join('')+'</select>'
+    +'<label>Note (facultatif)</label><input id="o-note" placeholder="ex : versement de midi">'
+    +'<button class="btn p" style="width:100%;margin-top:14px;padding:14px;font-size:16px" onclick="validerApportBoutique()">✅ Enregistrer</button>';
+  ouvrir();setTimeout(()=>document.getElementById('o-mt')?.focus(),200);
+}
+function validerApportBoutique(){
+  const m=Number(document.getElementById('o-mt').value)||0;if(m<=0){toast('Tapez le montant',true);return;}if(m>50000000){toast('Montant trop grand',true);return;}
+  const op={id:nid('OP'),date:new Date().toISOString(),boutique:btq,type:'apport_boutique',montant:m,caisseSrc:document.getElementById('ab-c').value||'',par:prof.nom||prof.id,parId:prof.id};
+  const d=document.getElementById('ab-d').value;if(d)op.puce=d;
+  const n=document.getElementById('o-note').value.trim();if(n)op.note=n.slice(0,120);
+  enregistrerOp(op);fermer();toast('✅ '+F(m)+' reçus de '+nomCaisse(op.caisseSrc));
+}
 function recuWa(op){
   let n=String(op.tel).replace(/\D/g,'');if(n.length===9)n='221'+n;
-  const p=D.puces[op.puce];const txt=op.type==='echange'?'Échange : reçu '+F(op.montant)+' sur '+(p?.nom||'')+', envoyé '+F(op.montant2)+' sur '+(D.puces[op.puce2]?.nom||''):(TYPES[op.type].n)+' de '+F(op.montant)+(p?' ('+p.nom+')':'')+'\nLe '+new Date(op.date).toLocaleString('fr-FR')+'\n'+(D.noms[op.boutique]||'')+' — merci de votre confiance 🙏';
+  const p=D.puces[op.puce];const txt=op.type==='facture'?(SERVICES[op.service]?.n||'Paiement')+' : '+F(op.montant)+(op.frais?' (+ frais '+F(op.frais)+')':'')+(op.ref_client?'\nRéférence : '+op.ref_client:'')+(op.code?'\n🔑 Code : '+op.code.replace(/(\d{4})(?=\d)/g,'$1 '):''):op.type==='echange'?'Échange : reçu '+F(op.montant)+' sur '+(p?.nom||'')+', envoyé '+F(op.montant2)+' sur '+(D.puces[op.puce2]?.nom||''):(TYPES[op.type].n)+' de '+F(op.montant)+(p?' ('+p.nom+')':'')+'\nLe '+new Date(op.date).toLocaleString('fr-FR')+'\n'+(D.noms[op.boutique]||'')+' — merci de votre confiance 🙏';
   window.open('https://wa.me/'+n+'?text='+encodeURIComponent(txt),'_blank');
 }
 function ouvrir(){document.getElementById('ov').classList.add('on');}
@@ -436,7 +502,7 @@ function validerCloture(){
   const cl={id:nid('CL'),date:new Date().toISOString(),boutique:btq,par:prof.nom||prof.id,parId:prof.id,reel,theo,ecarts};
   const fini=()=>{toast('✅ Clôture enregistrée');rendre();
     if(confirm('Envoyer le résumé sur WhatsApp ?')){const st=stats(btq,o=>jourDe(o.date)===auj());
-      const txt='🏁 Clôture Transfert — '+(D.noms[btq]||btq)+' — '+new Date().toLocaleDateString('fr-FR')+'\n'+st.nb+' opérations · Dépôts '+F(st.depot)+' · Retraits '+F(st.retrait)+' · Crédit '+F(st.credit)+(st.echange?' · Échanges '+F(st.echange):'')+'\nCommissions estimées : '+F(st.comm)+'\n'
+      const txt='🏁 Clôture Transfert — '+(D.noms[btq]||btq)+' — '+new Date().toLocaleDateString('fr-FR')+'\n'+st.nb+' opérations · Dépôts '+F(st.depot)+' · Retraits '+F(st.retrait)+' · Crédit '+F(st.credit)+(st.echange?' · Échanges '+F(st.echange):'')+(st.facture?' · Factures/Woyofal '+F(st.facture):'')+(st.boutique?' · Reçu des boutiques '+F(st.boutique):'')+'\nCommissions estimées : '+F(st.comm)+'\n'
         +'Liquide : '+F(reel.cash)+' (écart '+F(ecarts.cash)+')\n'+(()=>{const t=totauxAttente(btq);return (t.recevoir?'À recevoir des clients : '+F(t.recevoir)+'\n':'')+(t.donner?'À donner aux clients : '+F(t.donner)+'\n':'');})()+pucesDe(btq).filter(p=>reel[p.id]!=null).map(p=>p.nom+' : '+F(reel[p.id])+' (écart '+F(ecarts[p.id])+')').join('\n')+'\nPar '+cl.par;
       window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');}};
   D.clotures[cl.id]=cl;SS('clotures',D.clotures);
@@ -446,13 +512,13 @@ function vRapport(c){
   const m=vRapport.m||auj().slice(0,7);
   const ops=opsBoutique(btq).filter(o=>!o.annule&&String(o.date).slice(0,7)===m);
   const parJour={},parPuce={},parVend={};
-  ops.forEach(o=>{if(!['depot','retrait','credit','echange'].includes(o.type))return;const j=jourDe(o.date),mt=Number(o.montant)||0,cm=Number(o.commission)||0;
+  ops.forEach(o=>{if(!['depot','retrait','credit','echange','facture'].includes(o.type))return;const j=jourDe(o.date),mt=Number(o.montant)||0,cm=Number(o.commission)||0;
     const a=parJour[j]=parJour[j]||{nb:0,vol:0,com:0};a.nb++;a.vol+=mt;a.com+=cm;
     const p=parPuce[o.puce]=parPuce[o.puce]||{nb:0,vol:0,com:0};p.nb++;p.vol+=mt;p.com+=cm;
     const v=parVend[o.par]=parVend[o.par]||{nb:0,vol:0};v.nb++;v.vol+=mt;});
   const st=stats(btq,o=>String(o.date).slice(0,7)===m);
   c.innerHTML='<div class="card"><div class="row"><div class="h" style="margin:0;flex:1">📊 Rapport du mois</div><input type="month" value="'+m+'" style="width:auto" onchange="vRapport.m=this.value;rendre()"></div>'
-    +'<div class="kpis" style="margin-top:10px"><div class="kpi">Opérations<b>'+st.nb+'</b></div><div class="kpi">Dépôts<b>'+F(st.depot)+'</b></div><div class="kpi">Retraits<b>'+F(st.retrait)+'</b></div><div class="kpi">Crédit<b>'+F(st.credit)+'</b></div><div class="kpi">Échanges UV<b>'+F(st.echange)+'</b></div><div class="kpi">Commissions estimées<b style="color:var(--acc)">'+F(st.comm)+'</b></div><div class="kpi">Commissions reçues<b style="color:var(--acc)">'+F(st.commRecue)+'</b></div></div></div>'
+    +'<div class="kpis" style="margin-top:10px"><div class="kpi">Opérations<b>'+st.nb+'</b></div><div class="kpi">Dépôts<b>'+F(st.depot)+'</b></div><div class="kpi">Retraits<b>'+F(st.retrait)+'</b></div><div class="kpi">Crédit<b>'+F(st.credit)+'</b></div><div class="kpi">Échanges UV<b>'+F(st.echange)+'</b></div><div class="kpi">Factures / Woyofal<b>'+F(st.facture)+'</b></div><div class="kpi">Reçu des boutiques<b>'+F(st.boutique)+'</b></div><div class="kpi">Commissions estimées<b style="color:var(--acc)">'+F(st.comm)+'</b></div><div class="kpi">Commissions reçues<b style="color:var(--acc)">'+F(st.commRecue)+'</b></div></div></div>'
     +'<div class="card"><div class="h">📱 Par puce</div><table><tr><th>Puce</th><th class="r">Opérations</th><th class="r">Volume</th><th class="r">Commission</th></tr>'+Object.entries(parPuce).map(([id,x])=>'<tr><td>'+esc(D.puces[id]?.nom||id)+'</td><td class="r">'+x.nb+'</td><td class="r">'+F(x.vol)+'</td><td class="r">'+F(x.com)+'</td></tr>').join('')+'</table></div>'
     +'<div class="card"><div class="h">👤 Par employé</div><table><tr><th>Employé</th><th class="r">Opérations</th><th class="r">Volume</th></tr>'+Object.entries(parVend).map(([n,x])=>'<tr><td>'+esc(n)+'</td><td class="r">'+x.nb+'</td><td class="r">'+F(x.vol)+'</td></tr>').join('')+'</table></div>'
     +'<div class="card"><div class="h">📅 Par jour</div><table><tr><th>Jour</th><th class="r">Opérations</th><th class="r">Volume</th><th class="r">Commission</th></tr>'+Object.keys(parJour).sort().reverse().map(j=>'<tr><td>'+new Date(j+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})+'</td><td class="r">'+parJour[j].nb+'</td><td class="r">'+F(parJour[j].vol)+'</td><td class="r">'+F(parJour[j].com)+'</td></tr>').join('')+'</table></div>';

@@ -8905,6 +8905,10 @@ function reglementsCredit(f){
   return out;
 }
 const _somme=l=>l.reduce((s,r)=>s+(Number(r.montant)||0),0);
+function versTransfertJour(caisseId,jour){
+  jour=jour||today();
+  return (window._trOpsJour||[]).filter(o=>o&&o.type==='apport_boutique'&&!o.annule&&o.caisseSrc===caisseId&&String(o.date).slice(0,10)===jour).reduce((t,o)=>t+(Number(o.montant)||0),0);
+}
 function cloturerCaisse(caisseId){
   const c=DB.caisses.find(x=>x.id===caisseId);if(!c)return;
   const todayStr=today();
@@ -8916,11 +8920,12 @@ function cloturerCaisse(caisseId){
   const _regs=reglementsCredit({jour:todayStr,caisse:caisseId});
   const regByMode={};_regs.forEach(r=>regByMode[r.mode]=(regByMode[r.mode]||0)+(Number(r.montant)||0));
   const totalEspeces=(byMode['especes']||0)+(regByMode['especes']||0);
-  const fondFinal=fond+totalEspeces;
+  const versTr=versTransfertJour(caisseId,todayStr);
+  const fondFinal=fond+totalEspeces-versTr;
   // Espèces réellement comptées: permet de repérer un écart de caisse
   let compte=null;
   try{
-    const t=prompt('💵 Espèces comptées dans '+c.nom+' ?\n(Attendu : '+fmt(fondFinal)+')\n\nLaissez vide pour ignorer.','');
+    const t=prompt('💵 Espèces comptées dans '+c.nom+' ?\n(Attendu : '+fmt(fondFinal)+(versTr?' — après '+fmt(versTr)+' donnés au Transfert':'')+')\n\nLaissez vide pour ignorer.','');
     if(t!==null&&String(t).trim()!==''){const v=Number(String(t).replace(/\s/g,'').replace(',','.'));if(isFinite(v))compte=v;}
   }catch(e){}
   const cloture={
@@ -8935,6 +8940,7 @@ function cloturerCaisse(caisseId){
     ca,ben,byMode,fond,fondFinal,
     reglements:{total:_somme(_regs),nb:_regs.length,byMode:regByMode},
     ecart:fondFinal-fond,
+    versTransfert:versTr,
     especesComptees:compte,
     ecartCaisse:compte===null?null:compte-fondFinal
   };
@@ -9916,7 +9922,10 @@ function _empResumeDonnees(){
   const caisses=(DB.caisses||[]).filter(c=>c&&c.actif!==false).map(c=>({nom:c.nom,ok:(DB.clotures||[]).some(x=>x.caisse===c.id&&x.date===today())}));
   const dettes=(DB.clients||[]).reduce((s,c)=>s+(Number(c&&c.credit)||0),0);
   const ca=btqs.reduce((s,b)=>s+b.ca,0),ben=btqs.reduce((s,b)=>s+b.benef,0);
-  return {btqs,modes,credit,regs,nbRegs,dep,top,caisses,dettes,ca,ben,nb:facts.length};
+  const tr=(window._trOpsJour||[]).filter(o=>o&&!o.annule&&String(o.date).slice(0,10)===today());
+  const trBout=tr.filter(o=>o.type==='apport_boutique').reduce((t,o)=>t+(Number(o.montant)||0),0);
+  const trComm=tr.reduce((t,o)=>t+(Number(o.commission)||0),0);
+  return {btqs,modes,credit,regs,nbRegs,dep,top,caisses,dettes,ca,ben,nb:facts.length,trBout,trComm,trNb:tr.filter(o=>['depot','retrait','credit','echange','facture'].includes(o.type)).length};
 }
 function empResumeJour(){
   if(session.user?.role!=='admin')return '🔒 Le résumé du jour est réservé à l\'administrateur.';
@@ -9930,6 +9939,7 @@ function empResumeJour(){
     +'<br>💸 Dépenses : '+fmt(d.dep)
     +'<br>📈 <b>Bénéfice : '+fmt(d.ben)+'</b> · net après dépenses : <b>'+fmt(d.ben-d.dep)+'</b>'
     +(d.top.length?'<br>🏆 '+d.top.map(([n,q])=>escapeHtml(n)+' ×'+q).join(' · '):'')
+    +(d.trNb||d.trBout?'<br>💸 Transfert & Crédit : '+d.trNb+' opérations · gains estimés '+fmt(d.trComm)+(d.trBout?' · pris dans les caisses : '+fmt(d.trBout):''):'')
     +'<br>📒 Total des dettes clients : '+fmt(d.dettes)
     +'<br>'+(ouvertes.length?'🏁 <span style="color:var(--gold)">Pas encore clôturée'+(ouvertes.length>1?'s':'')+' : '+ouvertes.map(c=>escapeHtml(c.nom)).join(', ')+'</span>':'🏁 Toutes les caisses sont clôturées ✅')
     +'<div style="margin-top:6px"><button class="btn btn-green btn-xs" onclick="empResumeWhatsApp()">📤 M\'envoyer sur WhatsApp</button></div>';
@@ -13775,6 +13785,9 @@ function startRealtimeSync(){
     }
   });
 
+  // Argent pris dans les caisses pour l'application Transfert & Crédit (aujourd'hui)
+  try{if(ESPACE==='negoce'){const d0=new Date();d0.setHours(0,0,0,0);
+    fbDB.ref('negoce/transfert/ops').orderByChild('date').startAt(d0.toISOString()).on('value',snap=>{window._trOpsJour=Object.values(snap.val()||{});},()=>{});}}catch(e){}
   // Fournisseurs en temps réel
   fbDB.ref('negoce/shared/data/fournisseurs').on('value',snap=>{
     if(fbSyncing)return;
