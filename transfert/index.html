@@ -135,10 +135,11 @@ const TYPES={
   commission:{n:'Commission reçue',ic:'💰',c:'#34d399',puce:1,cash:0,aide:'L\'opérateur a versé votre commission sur la puce.'},
   liquide_plus:{n:'Apport de liquide',ic:'💵',c:'#22c55e',puce:0,cash:1,aide:'Vous ajoutez du liquide dans la caisse transfert.'},
   liquide_moins:{n:'Sortie de liquide',ic:'📤',c:'#ef5350',puce:0,cash:-1,aide:'Liquide retiré de la caisse (versement, dépense).'},
+  echange:{n:'Échange UV',ic:'🔁',c:'#06b6d4',puce:0,cash:0,aide:'Le client vous envoie sur une puce (ex : Orange Money) et vous lui envoyez sur une autre (ex : Wave).'},
   ajust_puce:{n:'Correction / solde de départ',ic:'✏️',c:'#8a94a6',puce:1,cash:0,signe:true},
   ajust_liquide:{n:'Liquide de départ / correction',ic:'✏️',c:'#8a94a6',puce:0,cash:1,signe:true},
 };
-const OPS_RAPIDES=['depot','retrait','credit','appro','liquide_plus','liquide_moins'];
+const OPS_RAPIDES=['depot','retrait','credit','echange','appro','liquide_plus','liquide_moins'];
 
 let fb=null,db=null,user=null,prof=LS('profil'),btq=LS('btq')||'B1',ecran='accueil';
 let D={bases:LS('bases')||{},puces:LS('puces')||{},ops:LS('ops')||{},clotures:LS('clotures')||{},noms:LS('noms')||{B1:'Rahma Telecom',B2:'Rayane Telecom',B3:'Al Amana Telecom'}};
@@ -210,6 +211,7 @@ function soldes(b,avant){
   const s={cash:Number(base.cash)||0,puces:{}};Object.values(D.puces).forEach(p=>{if(p.boutique===b)s.puces[p.id]=0;});
   Object.entries(base.puces||{}).forEach(([k,v])=>{s.puces[k]=(s.puces[k]||0)+(Number(v)||0);});
   opsBoutique(b).filter(o=>(!base.date||o.date>=base.date)&&(!avant||o.date<avant)).forEach(o=>{if(o.annule)return;const T=TYPES[o.type];if(!T)return;const m=Number(o.montant)||0;
+    if(o.type==='echange'){s.puces[o.puce]=(s.puces[o.puce]||0)+m;s.puces[o.puce2]=(s.puces[o.puce2]||0)-(Number(o.montant2)||0);s.cash+=Number(o.fraisCash)||0;return;}
     if(T.puce&&o.puce!=null)s.puces[o.puce]=(s.puces[o.puce]||0)+T.puce*m;if(T.cash)s.cash+=T.cash*m;});
   return s;
 }
@@ -225,8 +227,8 @@ function avancerBases(){
     ecrire(BASE+'/bases/'+b,nb).then(()=>{D.bases[b]=nb;SS('bases',D.bases);}).catch(e=>console.warn('base',e));});
 }
 function stats(b,filtre){
-  const r={nb:0,depot:0,retrait:0,credit:0,comm:0,commRecue:0};
-  opsBoutique(b).filter(o=>!o.annule&&filtre(o)).forEach(o=>{const m=Number(o.montant)||0;if(['depot','retrait','credit'].includes(o.type)){r.nb++;r[o.type]+=m;r.comm+=Number(o.commission)||0;}if(o.type==='commission')r.commRecue+=m;});
+  const r={nb:0,depot:0,retrait:0,credit:0,echange:0,comm:0,commRecue:0};
+  opsBoutique(b).filter(o=>!o.annule&&filtre(o)).forEach(o=>{const m=Number(o.montant)||0;if(['depot','retrait','credit'].includes(o.type)){r.nb++;r[o.type]+=m;r.comm+=Number(o.commission)||0;}if(o.type==='echange'){r.nb++;r.echange+=m;r.comm+=Number(o.commission)||0;}if(o.type==='commission')r.commRecue+=m;});
   return r;
 }
 
@@ -258,13 +260,13 @@ function vAccueil(c){
     +'</div>'+(chef()&&ps.length&&!opsBoutique(btq).some(o=>!o.annule)?'<button class="btn p" style="margin-top:10px;width:100%" onclick="ouvrirSoldesDepart()">🎯 Saisir les soldes de départ</button>':'')+(!ps.length?'<p class="muted" style="margin-top:10px">Aucune puce pour cette boutique. '+(admin()?'Ajoutez-en dans <b>⚙️ Plus</b>.':'Demandez à l\'administrateur de les ajouter.')+'</p>':'')+'</div>'
     +'<div class="card"><div class="h">➕ Nouvelle opération</div><div class="actions">'+OPS_RAPIDES.map(t=>'<button class="act" style="background:'+TYPES[t].c+'" onclick="ouvrirOp(\''+t+'\')"><span>'+TYPES[t].ic+'</span>'+TYPES[t].n+'</button>').join('')+'</div></div>'
     +'<div class="card"><div class="h">📅 Aujourd\'hui</div><div class="kpis">'
-    +'<div class="kpi">Opérations<b>'+st.nb+'</b></div><div class="kpi">Dépôts<b>'+F(st.depot)+'</b></div><div class="kpi">Retraits<b>'+F(st.retrait)+'</b></div><div class="kpi">Crédit vendu<b>'+F(st.credit)+'</b></div><div class="kpi">Commissions estimées<b style="color:var(--acc)">'+F(st.comm)+'</b></div></div>'
+    +'<div class="kpi">Opérations<b>'+st.nb+'</b></div><div class="kpi">Dépôts<b>'+F(st.depot)+'</b></div><div class="kpi">Retraits<b>'+F(st.retrait)+'</b></div><div class="kpi">Crédit vendu<b>'+F(st.credit)+'</b></div><div class="kpi">Échanges UV<b>'+F(st.echange)+'</b></div><div class="kpi">Commissions estimées<b style="color:var(--acc)">'+F(st.comm)+'</b></div></div>'
     +'<div style="margin-top:10px">'+listeOps(opsBoutique(btq).filter(o=>jourDe(o.date)===auj()).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8))+'</div></div>';
 }
 function listeOps(ops){
   if(!ops.length)return '<p class="muted">Aucune opération.</p>';
   return ops.map(o=>{const T=TYPES[o.type]||{n:o.type,ic:'•',c:'#888'};const p=D.puces[o.puce];const sg=T.cash>0||(!T.cash&&T.puce>0)?'+':T.cash<0?'−':'';
-    return '<div class="op'+(o.annule?' annule':'')+'"><div class="i" style="background:'+T.c+'22;color:'+T.c+'">'+T.ic+'</div><div style="flex:1;min-width:0"><div style="font-weight:700">'+T.n+(p?' · '+esc(p.nom):'')+'</div><div class="muted">'
+    return '<div class="op'+(o.annule?' annule':'')+'"><div class="i" style="background:'+T.c+'22;color:'+T.c+'">'+T.ic+'</div><div style="flex:1;min-width:0"><div style="font-weight:700">'+T.n+(o.type==='echange'?' · '+esc(p?.nom||'?')+' → '+esc(D.puces[o.puce2]?.nom||'?'):p?' · '+esc(p.nom):'')+'</div><div class="muted">'
       +new Date(o.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(jourDe(o.date)!==auj()?' '+new Date(o.date).toLocaleDateString('fr-FR'):'')+' · '+esc(o.par||'')+(o.tel?' · '+esc(o.tel):'')+(o.note?' · '+esc(o.note):'')+(attente[o.id]?' · ⏳':'')+(o.annule?' · annulée':'')+'</div></div>'
       +'<div style="text-align:right"><div class="m">'+F(o.montant)+'</div>'+(Number(o.commission)?'<div class="muted" style="color:var(--acc)">+'+F(o.commission)+'</div>':'')
       +(!o.annule&&peutAnnuler(o)?'<button class="btn sm r" style="margin-top:3px" onclick="annuler(\''+o.id+'\')">Annuler</button>':'')+'</div></div>';}).join('');
@@ -278,6 +280,7 @@ function annuler(id){
 // ── Formulaire d'opération ──
 let _op=null;
 function ouvrirOp(type){
+  if(type==='echange')return ouvrirEchange();
   _op={type};const ps=pucesDe(btq);const T=TYPES[type];
   if(T.puce&&!ps.length){toast('Ajoutez d\'abord une puce (⚙️ Plus)',true);return;}
   const md=document.getElementById('md');
@@ -312,9 +315,52 @@ function validerOp(){
   enregistrerOp(op);fermer();toast('✅ '+T.n+' de '+F(m)+' enregistré');
   if(op.tel&&['depot','retrait'].includes(t)&&confirm('Envoyer un reçu WhatsApp au client ?'))recuWa(op);
 }
+// ── Échange UV : le client envoie sur une puce, on lui envoie depuis une autre ──
+function ouvrirEchange(){
+  const ps=pucesDe(btq);if(ps.length<2){toast('Il faut au moins 2 puces (⚙️ Plus)',true);return;}
+  _op={type:'echange'};const s=soldes(btq);
+  const opt=sel=>ps.map((p,i)=>'<option value="'+p.id+'"'+(i===sel?' selected':'')+'>'+esc(p.nom)+' — '+F(s.puces[p.id]||0)+'</option>').join('');
+  const iOM=Math.max(0,ps.findIndex(p=>p.op==='orange'));let iW=ps.findIndex(p=>p.op==='wave');if(iW<0||iW===iOM)iW=iOM===0?1:0;
+  const num="this.value=this.value.replace(/\\D/g,'');";
+  document.getElementById('md').innerHTML='<h3><span>🔁 Échange UV</span><span onclick="fermer()" style="cursor:pointer">✕</span></h3><p class="muted">'+esc(TYPES.echange.aide)+'</p>'
+    +'<label>1️⃣ Le client vous envoie sur</label><select id="e-a" onchange="majEchange()">'+opt(iOM)+'</select>'
+    +'<label>Montant reçu (F)</label><input id="e-ma" class="big" inputmode="numeric" placeholder="0" oninput="'+num+'majEchange(true)">'
+    +'<div style="text-align:center;margin:8px 0 0"><button class="btn sm" onclick="inverserEchange()">⇅ Inverser (Wave → OM)</button></div>'
+    +'<label>2️⃣ Vous lui envoyez depuis</label><select id="e-b" onchange="majEchange()">'+opt(iW)+'</select>'
+    +'<label>Montant envoyé au client (F)</label><input id="e-mb" class="big" inputmode="numeric" placeholder="0" oninput="'+num+'this.dataset.touche=1;majEchange()">'
+    +'<label>Frais payés en liquide par le client (facultatif)</label><input id="e-fc" inputmode="numeric" placeholder="0" oninput="'+num+'majEchange()">'
+    +'<label>Téléphone du client (facultatif)</label><input id="o-tel" inputmode="tel" placeholder="77 000 00 00">'
+    +'<div id="e-gain" style="margin-top:10px;font-weight:800"></div><div id="o-alerte" style="margin-top:6px;font-weight:700;color:var(--orange)"></div>'
+    +'<button class="btn p" style="width:100%;margin-top:14px;padding:14px;font-size:16px" onclick="validerEchange()">✅ Enregistrer l\'échange</button>';
+  ouvrir();setTimeout(()=>document.getElementById('e-ma')?.focus(),200);majEchange();
+}
+function inverserEchange(){const a=document.getElementById('e-a'),b=document.getElementById('e-b');const x=a.value;a.value=b.value;b.value=x;majEchange();}
+function majEchange(depuisRecu){
+  const a=document.getElementById('e-a').value,b=document.getElementById('e-b').value;
+  const ma=Number(document.getElementById('e-ma').value)||0,eb=document.getElementById('e-mb');
+  if(depuisRecu&&!eb.dataset.touche)eb.value=ma||'';
+  const mb=Number(eb.value)||0,fc=Number(document.getElementById('e-fc').value)||0,s=soldes(btq);
+  const gain=ma-mb+fc;
+  document.getElementById('e-gain').innerHTML=ma?'Votre gain sur cet échange : <span style="color:'+(gain<0?'var(--red)':'var(--acc)')+'">'+F(gain)+'</span>':'';
+  let al='';if(a===b)al='⚠️ Choisissez deux puces différentes.';else if(mb>(s.puces[b]||0))al='⚠️ '+(D.puces[b]?.nom||'La puce')+' n\'a que '+F(s.puces[b]||0)+'.';
+  document.getElementById('o-alerte').textContent=al;
+}
+function validerEchange(){
+  const a=document.getElementById('e-a').value,b=document.getElementById('e-b').value;
+  const ma=Number(document.getElementById('e-ma').value)||0,mb=Number(document.getElementById('e-mb').value)||0,fc=Number(document.getElementById('e-fc').value)||0;
+  if(a===b){toast('Choisissez deux puces différentes',true);return;}
+  if(ma<=0||mb<=0){toast('Tapez les deux montants',true);return;}
+  if(ma>50000000||mb>50000000){toast('Montant trop grand',true);return;}
+  const al=document.getElementById('o-alerte').textContent;if(al&&!confirm(al+'\n\nEnregistrer quand même ?'))return;
+  const op={id:nid('OP'),date:new Date().toISOString(),boutique:btq,type:'echange',puce:a,montant:ma,puce2:b,montant2:mb,par:prof.nom||prof.id,parId:prof.id};
+  if(fc)op.fraisCash=fc;const g=ma-mb+fc;if(g)op.commission=g;
+  const tel=document.getElementById('o-tel')?.value.trim();if(tel)op.tel=tel.slice(0,20);
+  enregistrerOp(op);fermer();toast('✅ Échange enregistré : '+(D.puces[a]?.nom||'')+' → '+(D.puces[b]?.nom||''));
+  if(op.tel&&confirm('Envoyer un reçu WhatsApp au client ?'))recuWa(op);
+}
 function recuWa(op){
   let n=String(op.tel).replace(/\D/g,'');if(n.length===9)n='221'+n;
-  const p=D.puces[op.puce];const txt=(TYPES[op.type].n)+' de '+F(op.montant)+(p?' ('+p.nom+')':'')+'\nLe '+new Date(op.date).toLocaleString('fr-FR')+'\n'+(D.noms[op.boutique]||'')+' — merci de votre confiance 🙏';
+  const p=D.puces[op.puce];const txt=op.type==='echange'?'Échange : reçu '+F(op.montant)+' sur '+(p?.nom||'')+', envoyé '+F(op.montant2)+' sur '+(D.puces[op.puce2]?.nom||''):(TYPES[op.type].n)+' de '+F(op.montant)+(p?' ('+p.nom+')':'')+'\nLe '+new Date(op.date).toLocaleString('fr-FR')+'\n'+(D.noms[op.boutique]||'')+' — merci de votre confiance 🙏';
   window.open('https://wa.me/'+n+'?text='+encodeURIComponent(txt),'_blank');
 }
 function ouvrir(){document.getElementById('ov').classList.add('on');}
@@ -349,7 +395,7 @@ function validerCloture(){
   const cl={id:nid('CL'),date:new Date().toISOString(),boutique:btq,par:prof.nom||prof.id,parId:prof.id,reel,theo,ecarts};
   const fini=()=>{toast('✅ Clôture enregistrée');rendre();
     if(confirm('Envoyer le résumé sur WhatsApp ?')){const st=stats(btq,o=>jourDe(o.date)===auj());
-      const txt='🏁 Clôture Transfert — '+(D.noms[btq]||btq)+' — '+new Date().toLocaleDateString('fr-FR')+'\n'+st.nb+' opérations · Dépôts '+F(st.depot)+' · Retraits '+F(st.retrait)+' · Crédit '+F(st.credit)+'\nCommissions estimées : '+F(st.comm)+'\n'
+      const txt='🏁 Clôture Transfert — '+(D.noms[btq]||btq)+' — '+new Date().toLocaleDateString('fr-FR')+'\n'+st.nb+' opérations · Dépôts '+F(st.depot)+' · Retraits '+F(st.retrait)+' · Crédit '+F(st.credit)+(st.echange?' · Échanges '+F(st.echange):'')+'\nCommissions estimées : '+F(st.comm)+'\n'
         +'Liquide : '+F(reel.cash)+' (écart '+F(ecarts.cash)+')\n'+pucesDe(btq).filter(p=>reel[p.id]!=null).map(p=>p.nom+' : '+F(reel[p.id])+' (écart '+F(ecarts[p.id])+')').join('\n')+'\nPar '+cl.par;
       window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');}};
   D.clotures[cl.id]=cl;SS('clotures',D.clotures);
@@ -359,13 +405,13 @@ function vRapport(c){
   const m=vRapport.m||auj().slice(0,7);
   const ops=opsBoutique(btq).filter(o=>!o.annule&&String(o.date).slice(0,7)===m);
   const parJour={},parPuce={},parVend={};
-  ops.forEach(o=>{if(!['depot','retrait','credit'].includes(o.type))return;const j=jourDe(o.date),mt=Number(o.montant)||0,cm=Number(o.commission)||0;
+  ops.forEach(o=>{if(!['depot','retrait','credit','echange'].includes(o.type))return;const j=jourDe(o.date),mt=Number(o.montant)||0,cm=Number(o.commission)||0;
     const a=parJour[j]=parJour[j]||{nb:0,vol:0,com:0};a.nb++;a.vol+=mt;a.com+=cm;
     const p=parPuce[o.puce]=parPuce[o.puce]||{nb:0,vol:0,com:0};p.nb++;p.vol+=mt;p.com+=cm;
     const v=parVend[o.par]=parVend[o.par]||{nb:0,vol:0};v.nb++;v.vol+=mt;});
   const st=stats(btq,o=>String(o.date).slice(0,7)===m);
   c.innerHTML='<div class="card"><div class="row"><div class="h" style="margin:0;flex:1">📊 Rapport du mois</div><input type="month" value="'+m+'" style="width:auto" onchange="vRapport.m=this.value;rendre()"></div>'
-    +'<div class="kpis" style="margin-top:10px"><div class="kpi">Opérations<b>'+st.nb+'</b></div><div class="kpi">Dépôts<b>'+F(st.depot)+'</b></div><div class="kpi">Retraits<b>'+F(st.retrait)+'</b></div><div class="kpi">Crédit<b>'+F(st.credit)+'</b></div><div class="kpi">Commissions estimées<b style="color:var(--acc)">'+F(st.comm)+'</b></div><div class="kpi">Commissions reçues<b style="color:var(--acc)">'+F(st.commRecue)+'</b></div></div></div>'
+    +'<div class="kpis" style="margin-top:10px"><div class="kpi">Opérations<b>'+st.nb+'</b></div><div class="kpi">Dépôts<b>'+F(st.depot)+'</b></div><div class="kpi">Retraits<b>'+F(st.retrait)+'</b></div><div class="kpi">Crédit<b>'+F(st.credit)+'</b></div><div class="kpi">Échanges UV<b>'+F(st.echange)+'</b></div><div class="kpi">Commissions estimées<b style="color:var(--acc)">'+F(st.comm)+'</b></div><div class="kpi">Commissions reçues<b style="color:var(--acc)">'+F(st.commRecue)+'</b></div></div></div>'
     +'<div class="card"><div class="h">📱 Par puce</div><table><tr><th>Puce</th><th class="r">Opérations</th><th class="r">Volume</th><th class="r">Commission</th></tr>'+Object.entries(parPuce).map(([id,x])=>'<tr><td>'+esc(D.puces[id]?.nom||id)+'</td><td class="r">'+x.nb+'</td><td class="r">'+F(x.vol)+'</td><td class="r">'+F(x.com)+'</td></tr>').join('')+'</table></div>'
     +'<div class="card"><div class="h">👤 Par employé</div><table><tr><th>Employé</th><th class="r">Opérations</th><th class="r">Volume</th></tr>'+Object.entries(parVend).map(([n,x])=>'<tr><td>'+esc(n)+'</td><td class="r">'+x.nb+'</td><td class="r">'+F(x.vol)+'</td></tr>').join('')+'</table></div>'
     +'<div class="card"><div class="h">📅 Par jour</div><table><tr><th>Jour</th><th class="r">Opérations</th><th class="r">Volume</th><th class="r">Commission</th></tr>'+Object.keys(parJour).sort().reverse().map(j=>'<tr><td>'+new Date(j+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})+'</td><td class="r">'+parJour[j].nb+'</td><td class="r">'+F(parJour[j].vol)+'</td><td class="r">'+F(parJour[j].com)+'</td></tr>').join('')+'</table></div>';
