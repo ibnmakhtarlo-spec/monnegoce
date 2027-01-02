@@ -229,8 +229,11 @@ function avancerBases(){
   const lim=new Date();lim.setDate(lim.getDate()-31);const cut=lim.toISOString();
   Object.keys(D.noms).forEach(b=>{const base=D.bases[b];
     if(base&&base.date&&(Date.now()-new Date(base.date).getTime())<60*86400000)return;
-    if(!opsBoutique(b).some(o=>o.date<cut&&(!base||!base.date||o.date>=base.date)))return;
-    const s=soldes(b,cut);const nb={date:cut,cash:s.cash,puces:s.puces,maj:new Date().toISOString(),par:prof.id};
+    // Ne jamais couper avant une opération encore « en attente de paiement » (sinon elle disparaîtrait de la liste)
+    let c2=cut;enAttente(b).forEach(x=>{if(x.o.date<c2)c2=x.o.date;});
+    if(base&&base.date&&c2<=base.date)return;
+    if(!opsBoutique(b).some(o=>o.date<c2&&(!base||!base.date||o.date>=base.date)))return;
+    const s=soldes(b,c2);const nb={date:c2,cash:s.cash,puces:s.puces,maj:new Date().toISOString(),par:prof.id};
     ecrire(BASE+'/bases/'+b,nb).then(()=>{D.bases[b]=nb;SS('bases',D.bases);}).catch(e=>console.warn('base',e));});
 }
 function stats(b,filtre){
