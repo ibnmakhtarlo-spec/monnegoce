@@ -136,6 +136,8 @@ const TYPES={
   liquide_plus:{n:'Apport de liquide',ic:'💵',c:'#22c55e',puce:0,cash:1,aide:'Vous ajoutez du liquide dans la caisse transfert.'},
   liquide_moins:{n:'Sortie de liquide',ic:'📤',c:'#ef5350',puce:0,cash:-1,aide:'Liquide retiré de la caisse (versement, dépense).'},
   echange:{n:'Échange UV',ic:'🔁',c:'#06b6d4',puce:0,cash:0,aide:'Le client vous envoie sur une puce (ex : Orange Money) et vous lui envoyez sur une autre (ex : Wave).'},
+  regl_depot:{n:'Paiement reçu',ic:'💵',c:'#10b981',puce:0,cash:1},
+  regl_retrait:{n:'Argent donné au client',ic:'💵',c:'#4f8ff7',puce:0,cash:-1},
   ajust_puce:{n:'Correction / solde de départ',ic:'✏️',c:'#8a94a6',puce:1,cash:0,signe:true},
   ajust_liquide:{n:'Liquide de départ / correction',ic:'✏️',c:'#8a94a6',puce:0,cash:1,signe:true},
 };
@@ -212,7 +214,7 @@ function soldes(b,avant){
   Object.entries(base.puces||{}).forEach(([k,v])=>{s.puces[k]=(s.puces[k]||0)+(Number(v)||0);});
   opsBoutique(b).filter(o=>(!base.date||o.date>=base.date)&&(!avant||o.date<avant)).forEach(o=>{if(o.annule)return;const T=TYPES[o.type];if(!T)return;const m=Number(o.montant)||0;
     if(o.type==='echange'){s.puces[o.puce]=(s.puces[o.puce]||0)+m;s.puces[o.puce2]=(s.puces[o.puce2]||0)-(Number(o.montant2)||0);s.cash+=Number(o.fraisCash)||0;return;}
-    if(T.puce&&o.puce!=null)s.puces[o.puce]=(s.puces[o.puce]||0)+T.puce*m;if(T.cash)s.cash+=T.cash*m;});
+    if(T.puce&&o.puce!=null)s.puces[o.puce]=(s.puces[o.puce]||0)+T.puce*m;if(T.cash&&!o.nonPaye)s.cash+=T.cash*m;});
   return s;
 }
 // L'administrateur avance la « base » une fois par mois (opérations de plus de 31 jours)
@@ -247,10 +249,10 @@ function rendre(){
 function pucesDe(b){return Object.values(D.puces).filter(p=>p&&p.boutique===b&&p.actif!==false).sort((a,c)=>String(a.nom).localeCompare(String(c.nom),'fr'));}
 function vAccueil(c){
   const s=soldes(btq),ps=pucesDe(btq),st=stats(btq,o=>jourDe(o.date)===auj());
-  const totUV=ps.reduce((t,p)=>t+(s.puces[p.id]||0),0);
+  const totUV=ps.reduce((t,p)=>t+(s.puces[p.id]||0),0);const ta=totauxAttente(btq);
   const tous=chef()&&mesBoutiques().length>1?mesBoutiques().map(b=>{const x=soldes(b);const uv=pucesDe(b).reduce((t,p)=>t+(x.puces[p.id]||0),0);return {b,cash:x.cash,uv};}):null;
   c.innerHTML='<div class="card" style="background:linear-gradient(135deg,#0d3b2c,#0f1622)"><div class="h">🧮 Total — '+esc(D.noms[btq]||btq)+'</div><div class="kpis">'
-    +'<div class="kpi">💵 Liquide<b>'+F(s.cash)+'</b></div><div class="kpi">📱 UV (toutes les puces)<b>'+F(totUV)+'</b></div><div class="kpi" style="background:rgba(16,185,129,.15)">💼 Total liquide + UV<b style="color:var(--acc)">'+F(s.cash+totUV)+'</b></div></div>'
+    +'<div class="kpi">💵 Liquide<b>'+F(s.cash)+'</b></div><div class="kpi">📱 UV (toutes les puces)<b>'+F(totUV)+'</b></div><div class="kpi" style="background:rgba(16,185,129,.15)">💼 Total liquide + UV<b style="color:var(--acc)">'+F(s.cash+totUV)+'</b></div>'+(ta.recevoir?'<div class="kpi">⏳ À recevoir des clients<b style="color:var(--red)">'+F(ta.recevoir)+'</b></div>':'')+(ta.donner?'<div class="kpi">🤝 À donner aux clients<b style="color:var(--blue)">'+F(ta.donner)+'</b></div>':'')+'</div>'
     +(tous?'<table style="margin-top:10px;font-size:12.5px"><tr><th>Boutique</th><th class="r">Liquide</th><th class="r">UV</th><th class="r">Total</th></tr>'+tous.map(x=>'<tr><td>'+esc(D.noms[x.b]||x.b)+'</td><td class="r">'+F(x.cash)+'</td><td class="r">'+F(x.uv)+'</td><td class="r"><b>'+F(x.cash+x.uv)+'</b></td></tr>').join('')
       +'<tr><th>TOUTES</th><th class="r">'+F(tous.reduce((t,x)=>t+x.cash,0))+'</th><th class="r">'+F(tous.reduce((t,x)=>t+x.uv,0))+'</th><th class="r" style="color:var(--acc)">'+F(tous.reduce((t,x)=>t+x.cash+x.uv,0))+'</th></tr></table>':'')
     +'</div>'
@@ -258,6 +260,7 @@ function vAccueil(c){
     +'<div class="puce" style="--c:var(--gold)"><div class="n">💵 Liquide en caisse</div><div class="v" style="color:'+(s.cash<0?'var(--red)':'var(--t1)')+'">'+F(s.cash)+'</div></div>'
     +ps.map(p=>{const v=s.puces[p.id]||0,o=OPERATEURS[p.op]||OPERATEURS.autre;return '<div class="puce" style="--c:'+o.c+'"><div class="n">'+esc(p.nom)+'</div><div class="v">'+F(v)+'</div>'+(p.seuil&&v<p.seuil?'<div class="a">⚠️ Solde bas — à recharger</div>':'')+'</div>';}).join('')
     +'</div>'+(chef()&&ps.length&&!opsBoutique(btq).some(o=>!o.annule)?'<button class="btn p" style="margin-top:10px;width:100%" onclick="ouvrirSoldesDepart()">🎯 Saisir les soldes de départ</button>':'')+(!ps.length?'<p class="muted" style="margin-top:10px">Aucune puce pour cette boutique. '+(admin()?'Ajoutez-en dans <b>⚙️ Plus</b>.':'Demandez à l\'administrateur de les ajouter.')+'</p>':'')+'</div>'
+    +htmlAttente(btq)
     +'<div class="card"><div class="h">➕ Nouvelle opération</div><div class="actions">'+OPS_RAPIDES.map(t=>'<button class="act" style="background:'+TYPES[t].c+'" onclick="ouvrirOp(\''+t+'\')"><span>'+TYPES[t].ic+'</span>'+TYPES[t].n+'</button>').join('')+'</div></div>'
     +'<div class="card"><div class="h">📅 Aujourd\'hui</div><div class="kpis">'
     +'<div class="kpi">Opérations<b>'+st.nb+'</b></div><div class="kpi">Dépôts<b>'+F(st.depot)+'</b></div><div class="kpi">Retraits<b>'+F(st.retrait)+'</b></div><div class="kpi">Crédit vendu<b>'+F(st.credit)+'</b></div><div class="kpi">Échanges UV<b>'+F(st.echange)+'</b></div><div class="kpi">Commissions estimées<b style="color:var(--acc)">'+F(st.comm)+'</b></div></div>'
@@ -267,7 +270,7 @@ function listeOps(ops){
   if(!ops.length)return '<p class="muted">Aucune opération.</p>';
   return ops.map(o=>{const T=TYPES[o.type]||{n:o.type,ic:'•',c:'#888'};const p=D.puces[o.puce];const sg=T.cash>0||(!T.cash&&T.puce>0)?'+':T.cash<0?'−':'';
     return '<div class="op'+(o.annule?' annule':'')+'"><div class="i" style="background:'+T.c+'22;color:'+T.c+'">'+T.ic+'</div><div style="flex:1;min-width:0"><div style="font-weight:700">'+T.n+(o.type==='echange'?' · '+esc(p?.nom||'?')+' → '+esc(D.puces[o.puce2]?.nom||'?'):p?' · '+esc(p.nom):'')+'</div><div class="muted">'
-      +new Date(o.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(jourDe(o.date)!==auj()?' '+new Date(o.date).toLocaleDateString('fr-FR'):'')+' · '+esc(o.par||'')+(o.tel?' · '+esc(o.tel):'')+(o.note?' · '+esc(o.note):'')+(attente[o.id]?' · ⏳':'')+(o.annule?' · annulée':'')+'</div></div>'
+      +new Date(o.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(jourDe(o.date)!==auj()?' '+new Date(o.date).toLocaleDateString('fr-FR'):'')+' · '+esc(o.par||'')+(o.tel?' · '+esc(o.tel):'')+(o.client?' · '+esc(o.client):'')+(o.nonPaye?(' · <b style="color:var(--orange)">'+(o.type==='retrait'?'billets à donner':'non payé')+'</b>'):'')+(o.note?' · '+esc(o.note):'')+(attente[o.id]?' · ⏳':'')+(o.annule?' · annulée':'')+'</div></div>'
       +'<div style="text-align:right"><div class="m">'+F(o.montant)+'</div>'+(Number(o.commission)?'<div class="muted" style="color:var(--acc)">+'+F(o.commission)+'</div>':'')
       +(!o.annule&&peutAnnuler(o)?'<button class="btn sm r" style="margin-top:3px" onclick="annuler(\''+o.id+'\')">Annuler</button>':'')+'</div></div>';}).join('');
 }
@@ -287,7 +290,7 @@ function ouvrirOp(type){
   md.innerHTML='<h3><span>'+T.ic+' '+T.n+'</span><span onclick="fermer()" style="cursor:pointer">✕</span></h3><p class="muted">'+esc(T.aide||'')+'</p>'
     +(T.puce?'<label>Puce</label><select id="o-puce" onchange="majComm()">'+ps.map(p=>'<option value="'+p.id+'">'+esc(p.nom)+' — '+F(soldes(btq).puces[p.id]||0)+'</option>').join('')+'</select>':'')
     +'<label>Montant (F)</label><input id="o-mt" class="big" inputmode="numeric" placeholder="0" oninput="this.value=this.value.replace(/[^\\d-]/g,\'\');majComm()">'
-    +(['depot','retrait','credit'].includes(type)?'<label>Téléphone du client (facultatif)</label><input id="o-tel" inputmode="tel" placeholder="77 000 00 00"><label>Commission (estimée)</label><input id="o-com" inputmode="numeric" placeholder="0" oninput="this.dataset.touche=1">':'')
+    +(['depot','retrait','credit'].includes(type)?'<label style="display:flex;gap:8px;align-items:center;margin-top:14px;color:var(--t1);font-size:14px;background:var(--s2);border:1px solid var(--b1);border-radius:9px;padding:10px"><input type="checkbox" id="o-np" style="width:auto" onchange="majNonPaye()"> '+(type==='retrait'?'🤝 Les billets ne sont pas encore donnés au client':'⏳ Le client n\'a pas encore payé (il paiera plus tard)')+'</label><div id="o-np-z" style="display:none"><label>Nom du client (obligatoire)</label><input id="o-cli" placeholder="ex : Moussa Diop"></div><label>Téléphone du client (facultatif)</label><input id="o-tel" inputmode="tel" placeholder="77 000 00 00"><label>Commission (estimée)</label><input id="o-com" inputmode="numeric" placeholder="0" oninput="this.dataset.touche=1">':'')
     +'<label>Note (facultatif)</label><input id="o-note" placeholder="'+(type==='appro'?'ex : grossiste, n° transaction':'')+'">'
     +'<div id="o-alerte" style="margin-top:8px;font-weight:700;color:var(--orange)"></div>'
     +'<button class="btn p" style="width:100%;margin-top:14px;padding:14px;font-size:16px" onclick="validerOp()">✅ Enregistrer</button>';
@@ -298,7 +301,7 @@ function majComm(){
   const com=document.getElementById('o-com');if(com&&p&&!com.dataset.touche){const taux=Number(p['taux_'+t]??p.taux)||0;com.value=taux?Math.round(m*taux/100):'';}
   const al=document.getElementById('o-alerte');if(!al)return;const s=soldes(btq);const T=TYPES[t];let a='';
   if(T.puce<0&&p&&m>(s.puces[pid]||0))a='⚠️ La puce n\'a que '+F(s.puces[pid]||0)+' : rechargez-la d\'abord.';
-  if(T.cash<0&&m>s.cash)a='⚠️ Il n\'y a que '+F(s.cash)+' de liquide en caisse.';
+  if(T.cash<0&&m>s.cash&&!document.getElementById('o-np')?.checked)a='⚠️ Il n\'y a que '+F(s.cash)+' de liquide en caisse.';
   al.textContent=a;
 }
 function validerOp(){
@@ -309,6 +312,7 @@ function validerOp(){
   const al=document.getElementById('o-alerte').textContent;if(al&&!confirm(al+'\n\nEnregistrer quand même ?'))return;
   const op={id:nid('OP'),date:new Date().toISOString(),boutique:btq,type:t,montant:m,par:prof.nom||prof.id,parId:prof.id};
   const pid=document.getElementById('o-puce')?.value;if(T.puce)op.puce=pid;
+  if(document.getElementById('o-np')?.checked){const cl=document.getElementById('o-cli').value.trim();if(!cl){toast('Tapez le nom du client',true);document.getElementById('o-cli').focus();return;}op.nonPaye=true;op.client=cl.slice(0,60);}
   const tel=document.getElementById('o-tel')?.value.trim();if(tel)op.tel=tel.slice(0,20);
   const com=Number(document.getElementById('o-com')?.value)||0;if(com)op.commission=com;
   const note=document.getElementById('o-note')?.value.trim();if(note)op.note=note.slice(0,120);
@@ -358,6 +362,43 @@ function validerEchange(){
   enregistrerOp(op);fermer();toast('✅ Échange enregistré : '+(D.puces[a]?.nom||'')+' → '+(D.puces[b]?.nom||''));
   if(op.tel&&confirm('Envoyer un reçu WhatsApp au client ?'))recuWa(op);
 }
+// ── Opérations pas encore payées (dépôt/crédit non encaissé, retrait pas encore versé) ──
+function _reglesDe(id){return Object.values(D.ops).filter(o=>o&&!o.annule&&o.ref===id&&(o.type==='regl_depot'||o.type==='regl_retrait')).reduce((t,o)=>t+(Number(o.montant)||0),0);}
+function enAttente(b){
+  return opsBoutique(b).filter(o=>o.nonPaye&&!o.annule&&['depot','retrait','credit'].includes(o.type))
+    .map(o=>({o,reste:(Number(o.montant)||0)-_reglesDe(o.id)})).filter(x=>x.reste>0).sort((a,c)=>a.o.date.localeCompare(c.o.date));
+}
+function totauxAttente(b){const l=enAttente(b);return {recevoir:l.filter(x=>x.o.type!=='retrait').reduce((t,x)=>t+x.reste,0),donner:l.filter(x=>x.o.type==='retrait').reduce((t,x)=>t+x.reste,0),l};}
+function htmlAttente(b){
+  const {recevoir,donner,l}=totauxAttente(b);if(!l.length)return '';
+  const ligne=x=>{const o=x.o,rec=o.type!=='retrait';const j=Math.floor((Date.now()-new Date(o.date))/86400000);
+    return '<div class="op"><div class="i" style="background:'+(rec?'#ef535022':'#4f8ff722')+';color:'+(rec?'var(--red)':'var(--blue)')+'">'+(rec?'⏳':'🤝')+'</div><div style="flex:1;min-width:0"><div style="font-weight:700">'+esc(o.client||'Client')+'</div><div class="muted">'
+      +(TYPES[o.type]?.n||o.type)+' du '+new Date(o.date).toLocaleDateString('fr-FR')+(j?' · il y a '+j+' j':'')+(o.tel?' · '+esc(o.tel):'')+'</div></div>'
+      +'<div style="text-align:right"><div class="m" style="color:'+(rec?'var(--red)':'var(--blue)')+'">'+F(x.reste)+'</div><div class="row" style="gap:4px;justify-content:flex-end;margin-top:3px">'
+      +(rec&&o.tel?'<button class="btn sm" onclick="rappelAttente(\''+o.id+'\')">📲</button>':'')
+      +'<button class="btn sm p" onclick="reglerAttente(\''+o.id+'\')">'+(rec?'💵 Encaisser':'💵 Donner')+'</button></div></div></div>';};
+  return '<div class="card" style="border-color:#7a4a00"><div class="h">⏳ En attente de paiement</div>'
+    +(recevoir?'<div class="muted" style="margin-bottom:4px">Les clients vous doivent : <b style="color:var(--red)">'+F(recevoir)+'</b></div>'+l.filter(x=>x.o.type!=='retrait').map(ligne).join(''):'')
+    +(donner?'<div class="muted" style="margin:10px 0 4px">Vous devez donner aux clients : <b style="color:var(--blue)">'+F(donner)+'</b></div>'+l.filter(x=>x.o.type==='retrait').map(ligne).join(''):'')
+    +'</div>';
+}
+function reglerAttente(id){
+  const x=enAttente(btq).find(y=>y.o.id===id);if(!x)return;const o=x.o,rec=o.type!=='retrait';
+  const v=prompt((rec?'Montant encaissé de ':'Montant donné à ')+(o.client||'ce client')+' (reste '+F(x.reste)+') :',String(x.reste));if(v==null)return;
+  const m=Math.round(Number(String(v).replace(/[^\d]/g,''))||0);if(m<=0){toast('Montant invalide',true);return;}
+  if(m>x.reste){toast('Plus que le reste ('+F(x.reste)+')',true);return;}
+  if(!rec&&m>soldes(btq).cash&&!confirm('Il n\'y a que '+F(soldes(btq).cash)+' de liquide. Enregistrer quand même ?'))return;
+  enregistrerOp({id:nid('OP'),date:new Date().toISOString(),boutique:btq,type:rec?'regl_depot':'regl_retrait',ref:id,montant:m,client:o.client||'',par:prof.nom||prof.id,parId:prof.id});
+  toast(rec?'✅ '+F(m)+' encaissé':'✅ '+F(m)+' donné au client');
+}
+function rappelAttente(id){
+  const x=enAttente(btq).find(y=>y.o.id===id);if(!x||!x.o.tel)return;let n=String(x.o.tel).replace(/\D/g,'');if(n.length===9)n='221'+n;
+  const txt='Bonjour '+(x.o.client||'')+' 🙏\nPetit rappel de '+(D.noms[btq]||'')+' : il reste '+F(x.reste)+' à régler pour le '+(TYPES[x.o.type]?.n||'').toLowerCase()+' du '+new Date(x.o.date).toLocaleDateString('fr-FR')+'.\nMerci !';
+  window.open('https://wa.me/'+n+'?text='+encodeURIComponent(txt),'_blank');
+}
+function majNonPaye(){
+  const c=document.getElementById('o-np');const z=document.getElementById('o-np-z');if(!c||!z)return;z.style.display=c.checked?'':'none';majComm();
+}
 function recuWa(op){
   let n=String(op.tel).replace(/\D/g,'');if(n.length===9)n='221'+n;
   const p=D.puces[op.puce];const txt=op.type==='echange'?'Échange : reçu '+F(op.montant)+' sur '+(p?.nom||'')+', envoyé '+F(op.montant2)+' sur '+(D.puces[op.puce2]?.nom||''):(TYPES[op.type].n)+' de '+F(op.montant)+(p?' ('+p.nom+')':'')+'\nLe '+new Date(op.date).toLocaleString('fr-FR')+'\n'+(D.noms[op.boutique]||'')+' — merci de votre confiance 🙏';
@@ -396,7 +437,7 @@ function validerCloture(){
   const fini=()=>{toast('✅ Clôture enregistrée');rendre();
     if(confirm('Envoyer le résumé sur WhatsApp ?')){const st=stats(btq,o=>jourDe(o.date)===auj());
       const txt='🏁 Clôture Transfert — '+(D.noms[btq]||btq)+' — '+new Date().toLocaleDateString('fr-FR')+'\n'+st.nb+' opérations · Dépôts '+F(st.depot)+' · Retraits '+F(st.retrait)+' · Crédit '+F(st.credit)+(st.echange?' · Échanges '+F(st.echange):'')+'\nCommissions estimées : '+F(st.comm)+'\n'
-        +'Liquide : '+F(reel.cash)+' (écart '+F(ecarts.cash)+')\n'+pucesDe(btq).filter(p=>reel[p.id]!=null).map(p=>p.nom+' : '+F(reel[p.id])+' (écart '+F(ecarts[p.id])+')').join('\n')+'\nPar '+cl.par;
+        +'Liquide : '+F(reel.cash)+' (écart '+F(ecarts.cash)+')\n'+(()=>{const t=totauxAttente(btq);return (t.recevoir?'À recevoir des clients : '+F(t.recevoir)+'\n':'')+(t.donner?'À donner aux clients : '+F(t.donner)+'\n':'');})()+pucesDe(btq).filter(p=>reel[p.id]!=null).map(p=>p.nom+' : '+F(reel[p.id])+' (écart '+F(ecarts[p.id])+')').join('\n')+'\nPar '+cl.par;
       window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');}};
   D.clotures[cl.id]=cl;SS('clotures',D.clotures);
   if(db)ecrire(BASE+'/clotures/'+cl.id,cl).then(fini).catch(e=>{toast('Pas de connexion : réessayez',true);});else toast('Pas de connexion',true);
